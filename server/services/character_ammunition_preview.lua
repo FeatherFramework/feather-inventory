@@ -4,7 +4,7 @@ CharacterAmmoCutoverPreview = {}
 function CharacterAmmoCutoverPreview.LoadRuntime()
     local environment={assert=assert,pairs=pairs,ipairs=ipairs,next=next,type=type,
         tonumber=tonumber,tostring=tostring,math=math,table=table}
-    for _,path in ipairs({'shared/character_ammunition.lua','shared/character_ammunition_runtime.lua'}) do
+    for _,path in ipairs({'shared/ammunition/character_ammunition.lua','shared/ammunition/character_ammunition_runtime.lua'}) do
         local source=LoadResourceFile('feather-weapons',path)
         assert(source,'Missing Weapons runtime source: '..path)
         local chunk,failure=load(source,'@feather-weapons/'..path,'t',environment)
@@ -16,8 +16,8 @@ function CharacterAmmoCutoverPreview.Load()
     local environment={Config={},assert=assert,next=next,pairs=pairs,ipairs=ipairs,type=type,tonumber=tonumber,
         tostring=tostring,math=math,table=table}
     for _,path in ipairs({'shared/definitions/ammunition.lua','shared/definitions/weapons.lua',
-        'shared/ammunition_migration_preview.lua','shared/character_ammunition_catalog.lua',
-        'shared/character_ammunition_policy.lua'}) do
+        'tests/archive/throwable-research/shared/ammunition_migration_preview.lua','shared/ammunition/character_ammunition_catalog.lua',
+        'shared/ammunition/character_ammunition_policy.lua'}) do
         local source=LoadResourceFile('feather-weapons',path)
         assert(source,'Missing Weapons preview source: '..path)
         local chunk,failure=load(source,'@feather-weapons/'..path,'t',environment)

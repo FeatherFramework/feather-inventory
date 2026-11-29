@@ -5,7 +5,7 @@ assert(not runtimeSource:find('InvJohnNativeFixture',1,true),'retired fixture co
 Config={AmmunitionPools={enabled=false},Escrow={maxTotal=200}}
 dofile('../feather-weapons/shared/constants.lua'); dofile('../feather-weapons/shared/definitions/ammunition.lua')
 dofile('../feather-weapons/shared/definitions/weapons.lua'); dofile('../feather-weapons/shared/validation.lua')
-dofile('../feather-weapons/shared/character_ammunition_item.lua')
+dofile('../feather-weapons/shared/ammunition/character_ammunition_item.lua')
 local function copy(v) if type(v)~='table' then return v end; local t={}; for k,x in pairs(v) do t[k]=copy(x) end; return t end
 Result={Ok=function(v) return {ok=true,value=v} end,Err=function(c,m) return {ok=false,error={code=c,message=m}} end}
 RegisterCommand=function() end

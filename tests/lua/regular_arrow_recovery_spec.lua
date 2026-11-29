@@ -13,8 +13,11 @@ Result={Codes={INVALID_INPUT='invalid',CONFLICT='conflict',DENIED='denied',NOT_F
 Config={CharacterAmmunitionEnabled=true,DevMode=false}
 local enabled=true
 local extraFlags={}
-GetConvar=function(name,default) return extraFlags[name] or name==flag and enabled and '1'
- or name=='feather_throwable_quantities' and '1' or default end
+GetConvar=function(name,default)
+ if extraFlags[name]~=nil then return extraFlags[name] end
+ if name==flag then return enabled==nil and default or (enabled and '1' or '0') end
+ return name=='feather_throwable_quantities' and '1' or default
+end
 RegisterCommand=function() end
 InventoryIdentity={NormalizeCharacterId=function(v) return v end}
 local clock=1000;os.time=function() return clock end
@@ -93,6 +96,7 @@ clock=1181;assert(claim(ammoId,1).value.recovered==0)
 reset();assert(spend(1).ok);failUpdate=true;assert(not claim(ammoId,1).ok)
 assert(db.allowances[namespace..'/jane:0'].remaining==1 and db.ledgers.john.revision==0,'SQL failure rolls back allowance and ledger')
 reset();failUpdate=true;assert(not spend(1).ok);assert(next(db.allowances)==nil and db.ledgers.jane.pools[ammoId]==capacity,'debit and allowance creation roll back together')
+reset();enabled=nil;assert(spend(1).ok and claim(ammoId,1).ok,'unset feature uses supported default-on recovery')
 reset();assert(spend(1).ok);enabled=false;assert(not claim(ammoId,1).ok)
 reset();assert(spend(1).ok);authority=false;assert(not claim(ammoId,1).ok)
 reset();assert(spend(1).ok);assert(not claim(ammoId,1,nil,99).ok)

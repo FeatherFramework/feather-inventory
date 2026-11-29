@@ -193,7 +193,7 @@ function A.ApplyObservation(tx,context,spec,authority)
         changed=changed or consumed[id]>0
     end
     -- Idle samples must not generate revision churn or database writes.
-    local quantities=type(GetConvar)=='function' and GetConvar('feather_throwable_quantities','0')=='1'
+    local quantities=type(GetConvar)=='function' and GetConvar('feather_throwable_quantities','1')=='1'
     if changed and not quantities and spec.limits.ammo_tomahawk_regular==3 and consumed.ammo_tomahawk_regular>0 then
         if not NativeThrowableUnitStorage or not callable(authority) then
             return err(Result.Codes.DENIED,'Physical throwable spend authority required.')
@@ -203,12 +203,12 @@ function A.ApplyObservation(tx,context,spec,authority)
         spent.value.consumed=consumed;spent.value.changed=true
         return spent
     end
-    local arrows=type(GetConvar)=='function' and GetConvar('feather_regular_arrows','0')=='1'
-    local knives=type(GetConvar)=='function' and GetConvar('feather_throwing_knife_quantities','0')=='1'
+    local arrows=type(GetConvar)=='function' and GetConvar('feather_regular_arrows','1')=='1'
+    local knives=type(GetConvar)=='function' and GetConvar('feather_throwing_knife_quantities','1')=='1'
     if spec.finalWear==nil and (quantities and consumed.ammo_tomahawk_regular and consumed.ammo_tomahawk_regular>0
         or arrows and consumed.ammo_arrow_regular and consumed.ammo_arrow_regular>0
         or knives and consumed.ammo_throwing_knives_regular and consumed.ammo_throwing_knives_regular>0
-        or knives and GetConvar('feather_poison_knives','0')=='1' and consumed.ammo_throwing_knives_poison and consumed.ammo_throwing_knives_poison>0) then
+        or knives and GetConvar('feather_poison_knives','1')=='1' and consumed.ammo_throwing_knives_poison and consumed.ammo_throwing_knives_poison>0) then
         if not ThrowableQuantityRecovery then return err(Result.Codes.DENIED,'Quantity recovery unavailable.') end
         local recorded=ThrowableQuantityRecovery.Record(tx,context,spec,previous,observed,authority)
         if not recorded.ok then return recorded end
@@ -449,8 +449,8 @@ local function snapshot(context,limits,invokingResource,withEquipment)
             result.value.utilityEquipment=read.value
         end
         if withEquipment and Config.CharacterAmmunitionEnabled==true and limits.ammo_tomahawk_regular==3
-            and type(GetConvar)=='function' and GetConvar('feather_throwable_quantities','0')=='1' then
-            if GetConvar('feather_throwing_knife_quantities','0')=='1' and limits.ammo_throwing_knives_regular==8 then
+            and type(GetConvar)=='function' and GetConvar('feather_throwable_quantities','1')=='1' then
+            if GetConvar('feather_throwing_knife_quantities','1')=='1' and limits.ammo_throwing_knives_regular==8 then
                 local legacyKnives=tx.query([[SELECT ce.slot FROM character_equipment ce
                     INNER JOIN inventory_items ii ON ii.id=ce.inventory_items_id
                     WHERE ce.character_id=? AND JSON_UNQUOTE(JSON_EXTRACT(ii.metadata,'$.weaponDefinitionId'))='throwable_throwing_knives'

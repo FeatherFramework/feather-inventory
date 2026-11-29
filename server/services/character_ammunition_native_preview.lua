@@ -4,8 +4,8 @@ function CharacterAmmoNativePreview.Load()
     local env={Config={},assert=assert,pairs=pairs,ipairs=ipairs,next=next,type=type,
         tonumber=tonumber,tostring=tostring,math=math,table=table,string=string}
     for _,path in ipairs({'shared/constants.lua','shared/definitions/ammunition.lua','shared/definitions/weapons.lua',
-        'shared/validation.lua','shared/character_ammunition_catalog.lua','shared/character_ammunition_policy.lua','shared/character_ammunition_item.lua',
-        'shared/character_ammunition_materialization.lua','shared/character_ammunition_loadout_lease.lua'}) do
+        'shared/validation.lua','shared/ammunition/character_ammunition_catalog.lua','shared/ammunition/character_ammunition_policy.lua','shared/ammunition/character_ammunition_item.lua',
+        'shared/ammunition/character_ammunition_materialization.lua','shared/ammunition/character_ammunition_loadout_lease.lua'}) do
         local text=assert(LoadResourceFile('feather-weapons',path),'Missing trusted Weapons source: '..path)
         local chunk,reason=load(text,'@feather-weapons/'..path,'t',env)
         assert(chunk,reason); chunk()

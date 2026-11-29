@@ -73,7 +73,7 @@ function Q.Record(tx,context,spec,previous,observed,current)
  }) do
   local id,cap,ns,kind,flag=table.unpack(profile)
   if type(previous[id])=='number' and type(observed[id])=='number' and previous[id]>observed[id] then
-   if id~='ammo_tomahawk_regular' and (type(GetConvar)~='function' or GetConvar(flag,'0')~='1') then return denied() end
+   if id~='ammo_tomahawk_regular' and (type(GetConvar)~='function' or GetConvar(flag,'1')~='1') then return denied() end
    local result=record(tx,context,spec,previous,observed,current,id,cap,ns,kind)
    if not result.ok then return result end
    total=total+result.value.units
@@ -89,15 +89,15 @@ function Q.Claim(tx,context,spec,current)
  local recoverable=true
  local namespace=namespace
  if ammoId=='ammo_arrow_regular' then
-  if type(GetConvar)~='function' or GetConvar('feather_regular_arrows','0')~='1' then return denied() end
+  if type(GetConvar)~='function' or GetConvar('feather_regular_arrows','1')~='1' then return denied() end
   cap,kind,namespace=40,'regular_arrow_quantity_allowance','regular-arrow-quantity-allowance-v1'
  elseif ammoId=='ammo_throwing_knives_regular' then
-  if type(GetConvar)~='function' or GetConvar('feather_throwing_knife_quantities','0')~='1' then return denied() end
+  if type(GetConvar)~='function' or GetConvar('feather_throwing_knife_quantities','1')~='1' then return denied() end
   cap,kind,namespace=8,'regular_knife_quantity_allowance','regular-knife-quantity-allowance-v1'
  elseif ammoId=='ammo_throwing_knives_poison' or ammoId=='ammo_arrow_small_game'
   or ammoId=='ammo_arrow_poison' or ammoId=='ammo_arrow_fire' or ammoId=='ammo_arrow_dynamite' then
   local flag=ammoId=='ammo_throwing_knives_poison' and 'feather_poison_knives' or 'feather_special_arrows'
-  if type(GetConvar)~='function' or GetConvar(flag,'0')~='1' then return denied() end
+  if type(GetConvar)~='function' or GetConvar(flag,'1')~='1' then return denied() end
   -- No confirmed return-type evidence for specialty arrows or Poison-to-Poison
   -- knives. An unfunded native increase is compensated, never saved.
   cap=ammoId=='ammo_arrow_small_game' and 40 or 8;recoverable=false

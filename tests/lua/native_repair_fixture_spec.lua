@@ -1,7 +1,7 @@
 Config={AmmunitionPools={enabled=false},Escrow={maxTotal=200}}
 dofile('../feather-weapons/shared/constants.lua'); dofile('../feather-weapons/shared/definitions/ammunition.lua')
 dofile('../feather-weapons/shared/definitions/weapons.lua'); dofile('../feather-weapons/shared/validation.lua')
-dofile('../feather-weapons/shared/character_ammunition_item.lua')
+dofile('../feather-weapons/shared/ammunition/character_ammunition_item.lua')
 local definition=WeaponDefinitionCatalog.weapons.revolver_cattleman
 Result={Ok=function(v) return {ok=true,value=v} end,Err=function(c,m) return {ok=false,error={code=c,message=m}} end}
 RegisterCommand=function() end

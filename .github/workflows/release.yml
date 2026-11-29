@@ -71,9 +71,9 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          # Immutable Weapons 0.26.0 knife/specialty ammunition implementation.
+          # Verified pushed Weapons 0.27.0 organization/defaults implementation.
           repository: JusCampin/feather-weapons
-          ref: 4c95245506bfbe4d4580f537b88eb391c7ed27f5
+          ref: 65888d1848f6a3a4f6f3a6744d1d760734511f52
           path: feather-weapons
           persist-credentials: false
       - uses: pnpm/action-setup@v4
@@ -87,6 +87,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify paired Weapons release contract
+        shell: python
+        run: |
+          import re
+          from pathlib import Path
+          root = Path('../feather-weapons')
+          version = re.search(r"(?m)^version '([^']+)'", (root / 'fxmanifest.lua').read_text()).group(1)
+          assert tuple(map(int, version.split('.'))) >= (0, 27, 0), 'Update the CI pin to the pushed Weapons 0.27.0 implementation.'
+          assert (root / 'server/services/equipment/transitions/coordinator.lua').is_file(), 'Paired Weapons must provide the organized equipment runtime.'
       - name: Verify full Lua regression suite and runtime syntax
         run: |
           python -m pip install lupa==2.8

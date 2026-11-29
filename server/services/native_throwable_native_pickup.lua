@@ -15,7 +15,7 @@ exports('ReconcileNativeThrowablePickup',function(context,spec)
             local id=spec.nativePickupPlan.ammunitionId
             if id=='ammo_throwing_knives_poison' then flag='feather_poison_knives'
             elseif id=='ammo_arrow_small_game' or id=='ammo_arrow_poison' or id=='ammo_arrow_fire' or id=='ammo_arrow_dynamite' then flag='feather_special_arrows' end
-            if type(GetConvar)~='function' or GetConvar(flag,'0')~='1' or not ThrowableQuantityRecovery then return false end
+            if type(GetConvar)~='function' or GetConvar(flag,'1')~='1' or not ThrowableQuantityRecovery then return false end
         elseif Config.DevMode~=true or type(GetConvarInt)~='function' or GetConvarInt('feather_native_throwable_pickup',0)~=1
             or not NativeThrowableNativePickupClaim then return false end
         local ok,value=pcall(function()
