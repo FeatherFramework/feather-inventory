@@ -65,6 +65,13 @@ jobs:
       # Real cross-resource composition tests require these sibling sources.
       - uses: actions/checkout@v4
         with:
+          # Catalog synchronization tests exercise the actual provider validator.
+          repository: FeatherFramework/feather-mysql
+          ref: ae86fa8ae783b8726c7bac2179730c61e29dbf62
+          path: feather-mysql
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
           repository: FeatherFramework/feather-access
           ref: f5c24d9f42dd24f3e6f287db8bd0b29493506d41
           path: feather-access
