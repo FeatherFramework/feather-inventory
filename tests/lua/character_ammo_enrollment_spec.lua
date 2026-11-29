@@ -15,7 +15,7 @@ GuardsAPI={HasRegisteredGuard=function() return false end}
 GetResourceState=function() return 'stopped' end
 exports={['feather-core']={IsSessionCurrent=function() return true end}}
 dofile('server/helpers/metadata_compatibility.lua')
-dofile('../feather-weapons/shared/ammunition_migration_preview.lua')
+dofile('../feather-weapons/tests/archive/throwable-research/shared/ammunition_migration_preview.lua')
 dofile('server/services/character_ammunition.lua')
 dofile('server/services/character_ammunition_enrollment.lua')
 local catalog={weapons={gun={id='gun',itemName='weapon_gun',family='repeater',capacity=7,

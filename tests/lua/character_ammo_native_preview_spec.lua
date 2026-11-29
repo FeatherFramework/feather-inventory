@@ -19,7 +19,7 @@ local _,_,fresh=CharacterAmmoCutoverPreview.Load()
 assert(fresh.ammo_pistol_regular==100)
 local originalLoader=LoadResourceFile
 LoadResourceFile=function(resource,path)
-    if path=='shared/character_ammunition_policy.lua' then return nil end
+    if path=='shared/ammunition/character_ammunition_policy.lua' then return nil end
     return originalLoader(resource,path)
 end
 assert(not pcall(CharacterAmmoCutoverPreview.Load),'missing policy must fail closed')

@@ -2,8 +2,8 @@
 Config={AmmunitionPools={enabled=false}}
 dofile('../feather-weapons/shared/constants.lua')
 dofile('../feather-weapons/shared/definitions/weapons.lua')
-dofile('../feather-weapons/shared/native_utility_catalog.lua')
-dofile('../feather-weapons/shared/native_utility_item.lua')
+dofile('../feather-weapons/shared/equipment/utility/native_utility_catalog.lua')
+dofile('../feather-weapons/shared/equipment/utility/native_utility_item.lua')
 Result={Ok=function(v) return {ok=true,value=v} end,Err=function(c,m) return {ok=false,error={code=c,message=m}} end}
 InventoryIdentity={NormalizeCharacterId=function(v) return v=='john' and v or nil end}
 local reader=dofile('server/internal/native_utility_equipment.lua')

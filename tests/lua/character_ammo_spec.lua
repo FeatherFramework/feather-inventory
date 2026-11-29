@@ -100,9 +100,9 @@ ItemControllers={GetItemDefinitionByName=function() return {id=99} end}
 GuardsAPI={HasRegisteredGuard=function() return false end}
 GetResourceState=function(name) return name=='feather-weapons-native-proof' and 'started' or 'stopped' end
 DB={exec=function() end,one=function() return database.enrolled and {} or nil end}
-dofile('../feather-weapons/shared/character_ammunition.lua')
-dofile('../feather-weapons/shared/character_ammunition_runtime.lua')
-dofile('../feather-weapons/shared/character_ammunition_client.lua')
+dofile('../feather-weapons/shared/ammunition/character_ammunition.lua')
+dofile('../feather-weapons/shared/ammunition/character_ammunition_runtime.lua')
+dofile('../feather-weapons/shared/ammunition/character_ammunition_client.lua')
 local function proxy(value)
     local result={}
     for name,fn in pairs(value) do result[name]=setmetatable({__cfx_functionReference='mock:'..name},

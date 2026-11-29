@@ -146,14 +146,14 @@ snapshotLimits.ammo_repeater_regular=0
 assert(coroutine.resume(worker) and saved.ok and saved.value.pools.ammo_repeater_regular==8,
     'snapshot policy captured before transaction yield')
 TransactionAPI.Transaction=transaction
-dofile('../feather-weapons/shared/ammunition_migration_preview.lua')
+dofile('../feather-weapons/tests/archive/throwable-research/shared/ammunition_migration_preview.lua')
 dofile('server/services/character_ammunition_enrollment.lua')
 local catalog={weapons={gun={id='gun',itemName='weapon_gun',family='repeater',capacity=7,
     ammunitionType='ammo_repeater_regular',ammunitionTypes={'ammo_repeater_regular','ammo_repeater_express'}}},
     ammunition={ammo_repeater_regular={nativeAmmoName='AMMO_REPEATER'},ammo_repeater_express={nativeAmmoName='AMMO_REPEATER_EXPRESS'}}}
 CharacterAmmoCutoverPreview={Load=function() return catalog,WeaponAmmoMigrationPreview,limits end}
-dofile('../feather-weapons/shared/character_ammunition.lua')
-dofile('../feather-weapons/shared/character_ammunition_runtime.lua')
+dofile('../feather-weapons/shared/ammunition/character_ammunition.lua')
+dofile('../feather-weapons/shared/ammunition/character_ammunition_runtime.lua')
 CharacterAmmoCutoverPreview.LoadRuntime=function() return WeaponCharacterAmmoRuntime end
 DB={raw=function() return copy(database.rows) end,one=function() return nil end}
 dofile('server/services/character_ammunition_observation_test.lua')

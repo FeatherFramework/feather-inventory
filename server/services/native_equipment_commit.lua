@@ -217,7 +217,7 @@ exports('ReadNativeEquipmentTransition',function(context,itemId,limits)
         if not equipment.ok then return equipment end
         local physical,quantity
         if type(limits)=='table' and limits.ammo_tomahawk_regular==3
-            and type(GetConvar)=='function' and GetConvar('feather_throwable_quantities','0')=='1' then
+            and type(GetConvar)=='function' and GetConvar('feather_throwable_quantities','1')=='1' then
             local legacy=tx.query([[SELECT ii.id FROM inventory_items ii
                 INNER JOIN inventory_character_collections c ON c.inventory_id=ii.inventory_id
                 WHERE c.source_resource='feather-weapons' AND c.collection_key='native_throwable_units_v1'

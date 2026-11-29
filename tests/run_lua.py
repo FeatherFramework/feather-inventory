@@ -154,6 +154,7 @@ for name in (
     'regular_arrow_recovery_spec.lua',
     'regular_knife_recovery_spec.lua',
     'special_ammunition_recovery_spec.lua',
+    'weapon_catalog_sync_spec.lua',
 ):
     isolated = LuaRuntime(unpack_returned_tuples=True)
     isolated.globals().arg = isolated.table_from({1: root.as_posix()})
