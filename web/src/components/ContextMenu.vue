@@ -39,7 +39,7 @@ const style = computed(() => {
   <div class="ctx-menu" :style="style">
     <div v-if="canUse" class="ctx-item" @click="(event) => emit('use', event)">{{ t('ui_use') }}</div>
     <div v-if="canAmmo" class="ctx-item" @click="emit('ammo')">{{ t('ui_ammunition') }}</div>
-    <button v-if="directEquipment" class="ctx-item ctx-action" :disabled="equipmentLoading || !['equip','unequip'].includes(equipmentAction)"
+    <button v-if="directEquipment" class="ctx-item ctx-action" :disabled="equipmentLoading || !['equip','unequip','replace_lasso'].includes(equipmentAction)"
       :aria-busy="equipmentLoading || undefined" @click="emit('directEquipment')">
       <span v-if="equipmentLoading" class="ctx-spinner" aria-hidden="true"></span>
       {{ t(equipmentLoading ? 'ui_equipment_checking' : equipmentAction ? 'ui_equipment_' + equipmentAction : 'ui_equipment_none') }}

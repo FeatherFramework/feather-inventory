@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {carriedThrowableUnits,isNativeThrowable,loadMeleeContextAction} from '../src/meleeContextAction.js';
-import {equipmentBusyMessage} from '../src/equipmentPresentation.js';
+import {equipmentBusyMessage,equipmentFailureMessage} from '../src/equipmentPresentation.js';
 import {setStrings,t} from '../src/i18n.js';
 
 assert(isNativeThrowable({name:'weapon_thrown_tomahawk'}));
@@ -21,7 +21,7 @@ const pick=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to,app.indexOf(fro
 for(const mode of ['success','failed','unavailable','stale','closed','wrong-action']) {
  let generation=0,reads=0,writes=0,resolveRead,resolveWrite,closed=0;
  const ref=value=>({value});
- const ctx={equipmentBusyMessage,loadMeleeContextAction,visible:ref(true),
+ const ctx={equipmentBusyMessage,equipmentFailureMessage,loadMeleeContextAction,visible:ref(true),
   equipmentBusy:ref(false),ammoBusy:ref(false),mutationBusy:ref(false),
   player:{carriedThrowables:[{id:41},{id:42}]},
   equipmentPanel:ref(null),equipmentSlots:ref([]),equipmentScope:ref(null),equipmentItem:ref(null),equipmentMessage:ref(''),

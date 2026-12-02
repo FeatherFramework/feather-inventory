@@ -102,7 +102,13 @@ function Q.Claim(tx,context,spec,current)
   -- knives. An unfunded native increase is compensated, never saved.
   cap=ammoId=='ammo_arrow_small_game' and 40 or 8;recoverable=false
   namespace='unconfirmed-special-recovery-v1:'..ammoId;kind='unconfirmed_special_recovery'
- elseif ammoId~='ammo_tomahawk_regular' then return denied() end
+ elseif ammoId~='ammo_tomahawk_regular' then
+  local unconfirmed={ammo_tomahawk_ancient=1,ammo_bolas_regular=3,ammo_bolas_hawkmoth=3,
+   ammo_bolas_ironspiked=3,ammo_bolas_intertwined=3,ammo_dynamite=8,ammo_molotov=8,ammo_poisonbottle=8}
+  if not unconfirmed[ammoId] or type(GetConvar)~='function' or GetConvar('feather_throwable_quantities','1')~='1' then return denied() end
+  cap=unconfirmed[ammoId];recoverable=false
+  namespace='unconfirmed-throwable-recovery-v1:'..ammoId;kind='unconfirmed_throwable_recovery'
+ end
  if type(plan)~='table' or plan.version~=2 or plan.kind~='quantity_pickup_ledger_plan' or not location(plan.location)
   or spec.limits[ammoId]~=cap or not int(spec.expectedRevision,0,9007199254740990)
   or type(spec.pools)~='table' or not live(current) then return denied() end

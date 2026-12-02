@@ -9,8 +9,8 @@ import ItemCountModal from '@/components/ItemCountModal.vue';
 import AmmunitionPanel from '@/components/AmmunitionPanel.vue';
 import EquipmentPanel from '@/components/EquipmentPanel.vue';
 import { createAmmoPanelLifetime } from './ammoPanelLifetime';
-import { equipmentBusyMessage } from './equipmentPresentation';
-import { isNativeFirearm, isNativeMelee, isNativeThrowable, carriedThrowableUnits, loadMeleeContextAction } from './meleeContextAction';
+import { equipmentBusyMessage, equipmentFailureMessage } from './equipmentPresentation';
+import { canUseInventoryItem, isNativeMelee, isNativeThrowable, isNativeLasso, directUtilitySlot, carriedThrowableUnits, loadMeleeContextAction } from './meleeContextAction';
 import Hotbar from '@/components/Hotbar.vue';
 import { t, setStrings, setConditionStages } from '@/i18n';
 
@@ -91,7 +91,7 @@ const drag = ref(null); // { book: 'player' | 'other', slot, itemId }
 const hover = ref(null); // { book, slot }
 const hotbarDragEligible = computed(() => {
   if (!drag.value || drag.value.book !== 'player') return false;
-  return player.items.some((item) => item.slot_index === drag.value.slot && !!item.usable);
+  return player.items.some((item) => item.slot_index === drag.value.slot && canUseInventoryItem(item));
 });
 
 const contextMenu = ref(null); // { book, slot, x, y } | null
@@ -123,8 +123,8 @@ function closeAmmoPanel() {
   ammoPanel.value = null;
   ammoScope.value = null;
 }
-const contextCanAmmo = computed(() => contextMenu.value?.book === 'player' && contextStack().items.some((item) => !isNativeMelee(item) && !isNativeThrowable(item) && /^(ammo_|weapon_)/.test(item.name)));
-const contextIsDirectEquipment = computed(() => contextMenu.value?.book === 'player' && contextStack().items.length === 1 && (isNativeMelee(contextStack().items[0]) || isNativeThrowable(contextStack().items[0])));
+const contextCanAmmo = computed(() => contextMenu.value?.book === 'player' && contextStack().items.some((item) => !isNativeMelee(item) && !isNativeThrowable(item) && !isNativeLasso(item) && !directUtilitySlot(item) && /^(ammo_|weapon_)/.test(item.name)));
+const contextIsDirectEquipment = computed(() => contextMenu.value?.book === 'player' && contextStack().items.length === 1 && (isNativeMelee(contextStack().items[0]) || isNativeThrowable(contextStack().items[0]) || isNativeLasso(contextStack().items[0]) || !!directUtilitySlot(contextStack().items[0])));
 const contextCanEquipment = computed(() => contextMenu.value?.book === 'player' && contextStack().items.length === 1
   && /^weapon_/.test(contextStack().items[0]?.name || ''));
 async function onContextDirectEquipment() {
@@ -209,7 +209,7 @@ async function changeEquipment(option) {
     equipmentPanel.value = []; // never leave old-epoch buttons actionable
     equipmentSlots.value = [];
     equipmentScope.value = null;
-    equipmentMessage.value = 'ui_equipment_uncertain';
+    equipmentMessage.value = equipmentFailureMessage(data);
   } catch {
     if (equipmentLifetime.current(ticket)) {
       equipmentPanel.value = [];
@@ -610,7 +610,7 @@ function onCellDblClick(bookKey, slotIndex) {
   const stack = book.items.filter((i) => i.slot_index === slotIndex);
   if (stack.length === 0) return;
   const item = stack[0];
-  if (!item.usable) return;
+  if (!canUseInventoryItem(item)) return;
 
   performUse(item);
 }
@@ -633,7 +633,7 @@ function onCellContextMenu(bookKey, slotIndex, event) {
     const ticket = equipmentLifetime.capture();
     void loadMeleeContextAction(menu, itemId, (route, payload) => api.post(route, payload),
       () => visible.value && contextMenu.value === menu && equipmentLifetime.current(ticket)
-        && contextStack().items.length === 1 && contextStack().items[0]?.id === itemId, isNativeThrowable(contextStack().items[0]));
+        && contextStack().items.length === 1 && contextStack().items[0]?.id === itemId, isNativeThrowable(contextStack().items[0]), isNativeLasso(contextStack().items[0]), directUtilitySlot(contextStack().items[0]));
   }
 }
 
@@ -653,6 +653,7 @@ function onContextUse() {
 }
 
 async function performUse(item) {
+  if (!canUseInventoryItem(item)) return;
   await withMutationBusy('ui_using_item', async () => {
     try {
       const { data } = await api.post('Feather:Inventory:UseItem', {
@@ -794,7 +795,7 @@ async function performGive(book, items) {
   });
 }
 
-const contextCanUse = computed(() => !isNativeMelee(contextStack().items[0]) && !isNativeFirearm(contextStack().items[0]) && !isNativeThrowable(contextStack().items[0]) && !!contextStack().items[0]?.usable);
+const contextCanUse = computed(() => canUseInventoryItem(contextStack().items[0]));
 async function setHotbarSlot(slot, item) {
   try {
     const { data } = await api.post('Feather:Inventory:Hotbar:Set', {
@@ -812,7 +813,7 @@ function assignDraggedItemToHotbar(slot) {
   if (!currentDrag || currentDrag.book !== 'player') return clearDrag();
   const item = player.items.find((candidate) => candidate.slot_index === currentDrag.slot);
   clearDrag();
-  if (!item || !item.usable) return;
+  if (!canUseInventoryItem(item)) return;
   setHotbarSlot(slot, item);
 }
 
@@ -931,7 +932,7 @@ const quantityActionLabel = computed(() => {
       :can-equipment="contextCanEquipment && !contextIsDirectEquipment"
       :direct-equipment="contextIsDirectEquipment"
       :equipment-loading="contextMenu.equipmentLoading === true"
-      :equipment-action="contextMenu.equipmentAction?.option.action || ''"
+      :equipment-action="contextMenu.equipmentAction?.option.replacing ? 'replace_lasso' : contextMenu.equipmentAction?.option.action || ''"
       :can-split="contextCanSplit"
       @use="onContextUse"
       @ammo="onContextAmmo"

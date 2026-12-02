@@ -20,7 +20,7 @@ local function Order(id)
 end
 exports('GetShopCheckoutContract',function()
     return {contractVersion=1,ready=Ready()==true,atomicPaymentDelivery=true,recoveryFence=true,
-        packageDelivery=1,maximumDeliveredItems=100}
+        packageDelivery=1,maximumDeliveredItems=100,basketDelivery=ShopBasketAPI and 1 or 0,maximumBasketLines=20}
 end)
 exports('GetShopCheckoutDefinition',function(itemName)
     if not Allowed() or type(itemName)~='string' or #itemName<1 or #itemName>100 then return Refuse() end
@@ -40,6 +40,7 @@ exports('CheckoutShopOrder',function(orderId,source,permitId)
         or type(permitId)~='string' or #permitId>128 then return Refuse() end
     local order=Order(orderId)
     if not order then return Refuse() end
+    if order.basket_json then return ShopBasketAPI.Checkout(order,source,permitId) end
     local ticket
     local function Current()
         local valid=exports['feather-shops']:ValidateCheckoutPermit(permitId,order)

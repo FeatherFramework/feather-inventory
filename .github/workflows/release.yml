@@ -101,7 +101,7 @@ jobs:
           from pathlib import Path
           root = Path('../feather-weapons')
           version = re.search(r"(?m)^version '([^']+)'", (root / 'fxmanifest.lua').read_text()).group(1)
-          assert tuple(map(int, version.split('.'))) >= (0, 27, 0), 'Update the CI pin to the pushed Weapons 0.27.0 implementation.'
+          assert tuple(map(int, version.split('.'))) >= (0, 28, 0), 'Update the CI pin to the pushed Weapons 0.28.0 implementation.'
           assert (root / 'server/services/equipment/transitions/coordinator.lua').is_file(), 'Paired Weapons must provide the organized equipment runtime.'
       - name: Verify full Lua regression suite and runtime syntax
         run: |

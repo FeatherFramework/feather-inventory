@@ -6,7 +6,7 @@ local reinforcedGate,davyGate,binocularsGate,cameraGate,advancedCameraGate,impro
 local metalDetectorGate,fishingRodGate=0,0
 GetInvokingResource=function() return caller end
 GetConvarInt=function(name,default)
- assert(default==0)
+ assert(default==1)
  if name=='feather_native_lasso_reinforced' then return reinforcedGate end
  if name=='feather_native_davy_lantern' then return davyGate end
  if name=='feather_native_binoculars' then return binocularsGate end
