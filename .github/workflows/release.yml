@@ -78,9 +78,9 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          # Verified pushed Weapons 0.27.0 organization/defaults implementation.
+          # Verified pushed Weapons 0.28.0 throwable/utility implementation.
           repository: JusCampin/feather-weapons
-          ref: 65888d1848f6a3a4f6f3a6744d1d760734511f52
+          ref: 8b561eea727162b4c9709f02639699357fe5b181
           path: feather-weapons
           persist-credentials: false
       - uses: pnpm/action-setup@v4
