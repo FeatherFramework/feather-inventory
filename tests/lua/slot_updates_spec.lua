@@ -967,6 +967,7 @@ end
 -- Checkout composition uses the real Inventory transaction and capacity code.
 -- SQL is modeled, so shared-lock concurrency and live CFX exports remain gates.
 dofile(root .. '/server/services/shop_checkout.lua')
+dofile(root .. '/server/services/shop_basket.lua')
 InventoryIdentity = {NormalizeCharacterId=function(value) return type(value)=='string' and value end}
 local commerce, checkoutOrder, paymentFailed, provenanceFailed, checkoutCurrent, paidCalls, provenanceCalls, definitionShared
 local baseQuery, baseTransaction = query, DB.transaction

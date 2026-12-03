@@ -10,28 +10,28 @@ local function current(fn)
 end
 local function copy(v) if type(v)~='table' then return v end; local r={}; for k,x in pairs(v) do r[k]=copy(x) end; return r end
 local function reinforcedEnabled()
-    return type(GetConvarInt)=='function' and GetConvarInt('feather_native_lasso_reinforced',0)==1
+    return type(GetConvarInt)=='function' and GetConvarInt('feather_native_lasso_reinforced',1)==1
 end
 local function davyEnabled()
-    return type(GetConvarInt)=='function' and GetConvarInt('feather_native_davy_lantern',0)==1
+    return type(GetConvarInt)=='function' and GetConvarInt('feather_native_davy_lantern',1)==1
 end
 local function binocularsEnabled()
-    return davyEnabled() and type(GetConvarInt)=='function' and GetConvarInt('feather_native_binoculars',0)==1
+    return davyEnabled() and type(GetConvarInt)=='function' and GetConvarInt('feather_native_binoculars',1)==1
 end
 local function cameraEnabled()
-    return binocularsEnabled() and GetConvarInt('feather_native_camera',0)==1
+    return binocularsEnabled() and GetConvarInt('feather_native_camera',1)==1
 end
 local function advancedCameraEnabled()
-    return cameraEnabled() and GetConvarInt('feather_native_camera_advanced',0)==1
+    return cameraEnabled() and GetConvarInt('feather_native_camera_advanced',1)==1
 end
 local function improvedBinocularsEnabled()
-    return advancedCameraEnabled() and GetConvarInt('feather_native_binoculars_improved',0)==1
+    return advancedCameraEnabled() and GetConvarInt('feather_native_binoculars_improved',1)==1
 end
 local function metalDetectorEnabled()
-    return improvedBinocularsEnabled() and GetConvarInt('feather_native_metal_detector',0)==1
+    return improvedBinocularsEnabled() and GetConvarInt('feather_native_metal_detector',1)==1
 end
 local function fishingRodEnabled()
-    return improvedBinocularsEnabled() and GetConvarInt('feather_native_fishing_rod',0)==1
+    return improvedBinocularsEnabled() and GetConvarInt('feather_native_fishing_rod',1)==1
 end
 local function family(metadata)
     return metadata.weaponDefinitionId=='utility_fishing_rod' and 'fishing_rod'
@@ -148,8 +148,11 @@ function U.Apply(tx,spec,authority)
     local snapshot=read.value
     if not InventoryMetadata.DocumentsEqual(snapshot.expected,spec.expected) then return denied() end
     local item=snapshot.equipment[spec.slot:sub(8)]
+    local replacing=spec.replacing==true
+    if replacing and (not reinforced or spec.action~='equip' or not item or family(item.metadata)~='lasso'
+        or (spec.slot~='weapon_utility' and spec.slot~='weapon_utility_secondary')) then return denied() end
     if spec.action=='equip' then
-        if snapshot.expected[spec.slot] then return denied() end -- never implicitly replace
+        if snapshot.expected[spec.slot] and not replacing then return denied() end -- explicit family replacement only
         for _,entry in pairs(snapshot.expected) do if entry.itemId==spec.utilityId then return denied() end end
         local rows=tx.query([[SELECT ii.id, ii.row_revision, ii.metadata, i.name AS itemName
             FROM inventory_items ii INNER JOIN inventory inv ON inv.id=ii.inventory_id
@@ -162,15 +165,16 @@ function U.Apply(tx,spec,authority)
             or tonumber(r.row_revision)~=spec.utilityRevision or not model(m,r.itemName,reinforced)
             or type(m.condition)~='number' or not (m.condition>=1 and m.condition<=100)
             or type(m.flags)~='table' or m.flags.disabled~=false or m.flags.evidence~=false then return denied() end
+        if replacing and family(m)~='lasso' then return denied() end
         if (spec.slot=='weapon_utility_tertiary')~=(family(m)=='binoculars') then return denied() end
         if (spec.slot=='weapon_utility_quaternary')~=(family(m)=='camera') then return denied() end
         if (spec.slot=='weapon_utility_quinary')~=(family(m)=='camera_advanced') then return denied() end
         if (spec.slot=='weapon_utility_senary')~=(family(m)=='binoculars_improved') then return denied() end
         if (spec.slot=='weapon_utility_octonary')~=(family(m)=='fishing_rod') then return denied() end
         if (spec.slot=='weapon_utility_septenary')~=(family(m)=='metal_detector') then return denied() end
-        for _,existing in pairs(snapshot.equipment) do
+        for slot,existing in pairs(snapshot.equipment) do
             local a,b=family(m),family(existing.metadata)
-            if a==b then return denied() end
+            if a==b and not (replacing and slot==spec.slot:sub(8)) then return denied() end
         end
         item={id=spec.utilityId,revision=spec.utilityRevision,metadata=copy(m)}
     end

@@ -439,11 +439,11 @@ local function snapshot(context,limits,invokingResource,withEquipment)
             result.value.equipment=equipment.value
         end
         if withEquipment and Config.CharacterAmmunitionEnabled==true
-            and type(GetConvarInt)=='function' and GetConvarInt('feather_native_utility',0)==1 then
+            and type(GetConvarInt)=='function' and GetConvarInt('feather_native_utility',1)==1 then
             if not NativeUtilityEquipment then return err(Result.Codes.CONFLICT,'Utility reader not installed.') end
             local read=NativeUtilityEquipment.Read(tx,safeContext.characterId,function()
                 return Config.CharacterAmmunitionEnabled==true
-                    and GetConvarInt('feather_native_utility',0)==1 and current(safeContext)
+                    and GetConvarInt('feather_native_utility',1)==1 and current(safeContext)
             end,locked)
             if not read.ok then return read end
             result.value.utilityEquipment=read.value

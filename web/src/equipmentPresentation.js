@@ -3,6 +3,10 @@ export const equipmentDefaults = {
   "ui_throwables_carried": "Tomahawks equipped: {n}",
   "ui_throwable_unequip_one": "Unequip one",
   "ui_equipment_title": "Equipment",
+  "ui_equipment_carry": "Carry position",
+  "ui_equipment_attachments": "Attachments",
+  "ui_equipment_changed": "Equipment changed. Close and reopen to check available actions.",
+  "ui_equipment_wait": "Equipment is busy. Wait, then reopen.",
   "ui_equipment_help": "Choose where to carry this weapon. Ammunition stays in your shared carried pools.",
   "ui_equipment_slots": "Equipment slot occupancy",
   "ui_equipment_selected": "This item",
@@ -14,6 +18,7 @@ export const equipmentDefaults = {
   "ui_equipment_repair_hint": "Cleaning uses the listed material. Permanent wear cannot be repaired away.",
   "ui_equipment_equip": "Equip",
   "ui_equipment_replace": "Replace",
+  "ui_equipment_replace_lasso": "Replace equipped Lasso",
   "ui_equipment_swap": "Swap hands",
   "ui_equipment_promote_hint": "Your Offhand weapon will move to Primary.",
   "ui_equipment_primary_needed": "Offhand needs a sidearm in Primary.",
@@ -82,4 +87,13 @@ export function equipmentBusyMessage(option) {
   if (option.action === 'equip') return 'ui_equipment_equipping';
   if (['unequip','unequip_primary'].includes(option.action)) return 'ui_equipment_unequipping';
   return 'ui_equipment_checking';
+}
+
+// Only known pre-mutation refusals get routine guidance. All other failures
+// retain the uncertain-result warning; never infer rollback from a message.
+export function equipmentFailureMessage(result) {
+  const code = result?.error?.code;
+  if (['equipment_preview_changed', 'equipment_option_unavailable', 'equipment_panel_expired_reopen'].includes(code)) return 'ui_equipment_changed';
+  if (['equipment_rate_limited', 'equipment_action_in_flight'].includes(code)) return 'ui_equipment_wait';
+  return 'ui_equipment_uncertain';
 }

@@ -42,7 +42,14 @@ local function run(spec) return U.Apply(tx,spec,function() return true end) end
 assert(run(intent('equip','weapon_utility',200)).ok)
 local before=writes
 assert(not run(intent('equip','weapon_utility_secondary',201)).ok and writes==before)
-assert(not run(intent('equip','weapon_utility',201)).ok and writes==before,'replacement also requires explicit unequip')
+assert(not run(intent('equip','weapon_utility',201)).ok and writes==before,'unmarked replacement cannot bypass explicit approval')
+local replacement=intent('equip','weapon_utility',201);replacement.replacing=true
+local staleReplacement=copy(replacement);staleReplacement.expected.weapon_utility.revision=9
+assert(not run(staleReplacement).ok and writes==before,'stale incumbent cannot be replaced')
+assert(run(replacement).ok and assigned.weapon_utility==201 and assigned.weapon_utility_secondary==nil)
+replacement=intent('equip','weapon_utility',200);replacement.replacing=true
+assert(run(replacement).ok and assigned.weapon_utility==200 and assigned.weapon_utility_secondary==nil)
+assert(items[200].metadata.serialNumber=='L200' and items[201].metadata.serialNumber=='L201','replacement preserves both owned identities')
 assert(run(intent('unequip','weapon_utility',200)).ok)
 assert(run(intent('equip','weapon_utility_secondary',201)).ok)
 local snapshot=assert(U.Read(tx,'john',function() return true end).value)
@@ -66,6 +73,8 @@ assert(run(intent('equip','weapon_utility',202)).ok)
 snapshot=assert(U.Read(tx,'john',function() return true end).value)
 assert(snapshot.equipment.utility.id==202 and snapshot.equipment.utility_secondary.id==201)
 before=writes
+local invalidReplacement=intent('equip','weapon_utility',200);invalidReplacement.replacing=true
+assert(not run(invalidReplacement).ok and writes==before,'Lasso replacement cannot displace a different utility family')
 assert(not run(intent('equip','weapon_utility',200)).ok and writes==before)
 local stale=intent('unequip','weapon_utility',202); stale.expected.weapon_utility_secondary.revision=9
 assert(not run(stale).ok and writes==before)

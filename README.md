@@ -1,9 +1,9 @@
 # Feather Inventory
 
-Version **0.19.0** adds trusted Weapons catalog synchronization and default-on
-supported ammunition policies for Weapons **0.27.0**, preserving instance IDs,
-independent ammunition pools and the existing schema.
-See [release notes](docs/release-0.19.0.md).
+Version **0.20.0** adds atomic shop basket delivery, direct utility replacement
+actions and default-on utility integration for Weapons **0.28.0** and Shops
+**0.6.0**. Unverified throwable recovery remains uncredited.
+See [release notes](docs/release-0.20.0.md).
 
 The existing type-separated Regular-arrow recovery remains available.
 Regular-arrow support defaults on: funded shot debits create arrow allowances

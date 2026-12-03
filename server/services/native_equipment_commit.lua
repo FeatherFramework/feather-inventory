@@ -262,9 +262,9 @@ exports('ReadNativeEquipmentTransition',function(context,itemId,limits)
             value.throwableEquipment=physical;value.throwableLimits=copy(limits);value.candidateCustody=candidateCustody
         end
         if quantity then value.throwableEquipment=quantity;value.throwableLimits=copy(limits) end
-        if type(GetConvarInt)=='function' and GetConvarInt('feather_native_utility',0)==1 then
+        if type(GetConvarInt)=='function' and GetConvarInt('feather_native_utility',1)==1 then
             if not NativeUtilityEquipment then return Result.Err('equipment_preflight_denied','Utility reader unavailable.') end
-            local function utilityCurrent() return current() and GetConvarInt('feather_native_utility',0)==1 end
+            local function utilityCurrent() return current() and GetConvarInt('feather_native_utility',1)==1 end
             local read=NativeUtilityEquipment.Read(tx,context.characterId,utilityCurrent,locked)
             if not read.ok then return read end
             value.utilityEquipment=read.value

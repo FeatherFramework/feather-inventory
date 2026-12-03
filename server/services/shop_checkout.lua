@@ -30,10 +30,17 @@ local function Fingerprint(order)
         if size and size%1==0 then size=math.floor(size) end
         values[#values + 1] = 'pack:' .. tostring(size)
     end
+    if order.basket_json~=nil then values[#values+1]='basket-v1:'..order.basket_json end
     return table.concat(values, '|')
 end
 
 local function DeliveryQuantity(order)
+    if order.basket_json then
+        local lines=ShopBasketAPI.Parse(order)
+        if not lines then return nil end
+        local count=0;for _,line in ipairs(lines) do count=count+line.itemQuantity end
+        return count
+    end
     local size = order.pack_size == nil and 1 or order.pack_size
     if type(size) ~= 'number' or size % 1 ~= 0 or size < 1 or size > 100
         or type(order.quantity) ~= 'number' or order.quantity % 1 ~= 0
@@ -70,6 +77,7 @@ local function Settled(receipt, order, fingerprint)
         end
         seen[id] = true
     end
+    if order.basket_json and not ShopBasketAPI.ValidateReceipt(order,value) then return Refuse('Basket receipt is corrupt.') end
     value.replayed = true
     return Result.Ok(value)
 end
@@ -137,6 +145,9 @@ function ShopCheckoutAPI.Start()
 end
 
 function ShopCheckoutAPI.Execute(context, order, participants)
+    if type(order)=='table' and order.basket_json then
+        return ShopBasketAPI.Execute(context,order,participants,Fingerprint,Settled)
+    end
     if type(context) ~= 'table' or context.resource ~= 'feather-shops'
         or type(order) ~= 'table' or order.source_resource ~= 'feather-shops'
         or not InventoryIdentity.NormalizeCharacterId(order.buyer_character_id)

@@ -1,6 +1,55 @@
 import assert from 'node:assert/strict';
-import {equipmentBusyMessage} from '../src/equipmentPresentation.js';
-import {isNativeFirearm,isNativeMelee,loadMeleeContextAction} from '../src/meleeContextAction.js';
+import {equipmentBusyMessage,equipmentFailureMessage} from '../src/equipmentPresentation.js';
+import {canUseInventoryItem,isNativeFirearm,isNativeMelee,isNativeLasso,directUtilitySlot,loadMeleeContextAction} from '../src/meleeContextAction.js';
+for (const [name,slot] of [['weapon_kit_camera_advanced','weapon_utility_quinary'],['weapon_kit_binoculars_improved','weapon_utility_senary'],
+ ['weapon_kit_camera','weapon_utility_quaternary'],['weapon_kit_binoculars','weapon_utility_tertiary'],
+ ['weapon_kit_metal_detector','weapon_utility_septenary'],['weapon_fishingrod','weapon_utility_octonary']]) {
+ assert.equal(directUtilitySlot({name}),slot);
+ for (const action of ['equip','unequip']) {
+  const menu={};await loadMeleeContextAction(menu,42,async()=>({data:{ok:true,value:{identity:{epoch:'e'},options:[{action,slot}]}}}),()=>true,false,false,slot);
+  assert.equal(menu.equipmentAction.option.action,action);
+ }
+ const menu={};await loadMeleeContextAction(menu,42,async()=>({data:{ok:true,value:{identity:{epoch:'e'},options:[{action:'equip',slot:'weapon'}]}}}),()=>true,false,false,slot);
+ assert.equal(menu.equipmentAction,null,'utility shortcut cannot select an unrelated slot');
+}
+{
+ const slots=directUtilitySlot({name:'weapon_melee_davy_lantern'});
+ assert.deepEqual(slots,['weapon_utility','weapon_utility_secondary']);
+ const menu={};const options=slots.map(slot=>({action:'equip',slot}));
+ await loadMeleeContextAction(menu,42,async()=>({data:{ok:true,value:{identity:{epoch:'e'},options}}}),()=>true,false,false,slots);
+ assert.equal(menu.equipmentAction.option,options[0],'Davy chooses only a server-authorized empty slot');
+ const mixed={};await loadMeleeContextAction(mixed,42,async()=>({data:{ok:true,value:{identity:{epoch:'e'},options:[options[0],{action:'unequip',slot:slots[1]}]}}}),()=>true,false,false,slots);
+ assert.equal(mixed.equipmentAction,null,'mixed Davy intents remain ambiguous');
+}
+assert(isNativeLasso({name:'weapon_lasso'}));assert(isNativeLasso({name:'weapon_lasso_reinforced'}));
+assert(!isNativeLasso({name:'weapon_kit_binoculars'}));
+{
+ const menu={};const option={action:'equip',slot:'weapon_utility',replacing:true};
+ await loadMeleeContextAction(menu,42,async()=>({data:{ok:true,value:{identity:{epoch:'e'},options:[option]}}}),()=>true,false,true);
+ assert.equal(menu.equipmentAction.option.action,'equip','replacement remains one canonical equip request');
+ assert.equal(menu.equipmentAction.option.replacing,true);
+}
+{
+ const menu={};const options=[{action:'equip',slot:'weapon_utility'},{action:'equip',slot:'weapon_utility_secondary'}];
+ await loadMeleeContextAction(menu,42,async()=>({data:{ok:true,value:{identity:{epoch:'e'},options}}}),()=>true,false,true);
+ assert.equal(menu.equipmentAction.option,options[0],'two authorized empty Lasso slots expose one direct Equip');
+}
+for (const action of ['equip','unequip']) {
+ for (const slot of ['weapon_utility','weapon_utility_secondary']) {
+  const menu={};await loadMeleeContextAction(menu,42,async()=>({data:{ok:true,value:{identity:{epoch:'e'},options:[{action,slot}]}}}),()=>true,false,true);
+  assert.equal(menu.equipmentAction.option.action,action);
+ }
+}
+for (const options of [[],[{action:'equip',slot:'weapon'}],[{action:'equip',slot:'weapon_utility'},{action:'unequip',slot:'weapon_utility_secondary'}]]) {
+ const menu={};await loadMeleeContextAction(menu,42,async()=>({data:{ok:true,value:{identity:{epoch:'e'},options}}}),()=>true,false,true);
+ assert.equal(menu.equipmentAction,null,'unavailable/ambiguous Lasso options cannot mutate');
+}
+for (const name of ['weapon_bow', 'weapon_kit_binoculars', 'weapon_thrown_throwing_knives', 'weapon_revolver_cattleman', 'ammo_arrow_poison', 'ammo_throwing_knives_regular']) {
+ assert.equal(canUseInventoryItem({name,usable:1}),false,'dedicated controls override stale usable flag: '+name);
+}
+assert.equal(canUseInventoryItem({name:'consumable_apple',usable:1}),true);
+assert.equal(canUseInventoryItem({name:'consumable_apple',usable:0}),false);
+assert.equal(canUseInventoryItem(),false);
 for(const name of ['knife','machete','hammer','cleaver','hatchet']) assert(isNativeMelee({name:'weapon_melee_'+name}));
 for(const name of ['weapon_melee_davy_lantern','weapon_revolver_cattleman','consumable_apple']) assert(!isNativeMelee({name}));
 for(const action of ['equip','unequip']) {
@@ -34,7 +83,7 @@ for(const ok of [true,false]) {
  let complete,calls=0,generation=0,closed=0;
  const ref=(value)=>({value});
  const scope={characterId:'c',sessionId:'s',epoch:'e'};
- const ctx={equipmentBusyMessage,equipmentBusy:ref(false),ammoBusy:ref(false),mutationBusy:ref(false),contextIsDirectEquipment:ref(true),
+ const ctx={equipmentBusyMessage,equipmentFailureMessage,equipmentBusy:ref(false),ammoBusy:ref(false),mutationBusy:ref(false),contextIsDirectEquipment:ref(true),
   contextMenu:ref({equipmentAction:{itemId:42,scope,option:{action:'equip',slot:'weapon_melee'}}}),
   contextStack:()=>({items:[{id:42}]}),equipmentScope:ref(null),equipmentItem:ref(null),
   equipmentPanel:ref(null),equipmentSlots:ref([]),equipmentMessage:ref(''),

@@ -36,3 +36,17 @@ for _,id in ipairs({'ammo_arrow_small_game','ammo_arrow_poison','ammo_arrow_fire
  assert(f.db().ledgers.john.pools[id]==0,'unconfirmed specialty recovery cannot be saved')
 end
 print('PASS special SQL recovery: Poison-to-Regular once-only conversion, same-revision independent sources, no Poison mint, atomic rollback and all unconfirmed arrow increases declined')
+for id,cap in pairs({ammo_tomahawk_ancient=1,ammo_bolas_regular=3,ammo_bolas_hawkmoth=3,
+ ammo_bolas_ironspiked=3,ammo_bolas_intertwined=3,ammo_dynamite=8,ammo_molotov=8,ammo_poisonbottle=8}) do
+ f.limits[id]=cap
+ for _,ledger in pairs(f.db().ledgers) do ledger.pools[id]=0 end
+ local ledger=f.db().ledgers.jane;ledger.pools[id]=1
+ local observed=f.copy(ledger.pools);observed[id]=0
+ local result=f.atomic(function() return CharacterAmmunitionAPI.ApplyObservation(f.tx,{characterId='jane'},
+  {expectedRevision=ledger.revision,pools=observed,limits=f.limits},f.current) end)
+ assert(result.ok and f.db().ledgers.jane.pools[id]==0,'confirmed quantity consumption is saved')
+ result=f.claim(id,1)
+ assert(result.ok and result.value.recovered==0 and result.value.quantityDeclined)
+ assert(f.db().ledgers.john.pools[id]==0,'unconfirmed throwable increase cannot become saved ammunition')
+end
+print('PASS remaining throwable quantity debits and unconfirmed-recovery refusal for all eight types')

@@ -7,7 +7,7 @@ local function install(component)
         context=copy(context)
         local function current()
             if Config.CharacterAmmunitionEnabled~=true
-                or GetConvarInt('feather_native_utility',0)~=1
+                or GetConvarInt('feather_native_utility',1)~=1
                 or GetResourceState('feather-weapons')~='started' then return false end
             local ok,v=pcall(function()
                 return exports['feather-core']:IsSessionCurrent(context.actorSource,context.sessionId,context.characterId)
@@ -26,40 +26,40 @@ local function install(component)
         if GetInvokingResource()~='feather-weapons' or type(context)~='table' or type(spec)~='table'
             or context.characterId~=spec.characterId or spec.utility~=true
             or (spec.slot~='weapon_utility' and not (spec.slot=='weapon_utility_secondary'
-                and (GetConvarInt('feather_native_lasso_reinforced',0)==1 or GetConvarInt('feather_native_davy_lantern',0)==1))
-                and not (spec.slot=='weapon_utility_tertiary' and GetConvarInt('feather_native_davy_lantern',0)==1
-                    and GetConvarInt('feather_native_binoculars',0)==1)
-                and not (spec.slot=='weapon_utility_quaternary' and GetConvarInt('feather_native_davy_lantern',0)==1
-                    and GetConvarInt('feather_native_binoculars',0)==1 and GetConvarInt('feather_native_camera',0)==1)
-                and not (spec.slot=='weapon_utility_quinary' and GetConvarInt('feather_native_davy_lantern',0)==1
-                    and GetConvarInt('feather_native_binoculars',0)==1 and GetConvarInt('feather_native_camera',0)==1
-                    and GetConvarInt('feather_native_camera_advanced',0)==1)
-                and not (spec.slot=='weapon_utility_senary' and GetConvarInt('feather_native_davy_lantern',0)==1
-                    and GetConvarInt('feather_native_binoculars',0)==1 and GetConvarInt('feather_native_camera',0)==1
-                    and GetConvarInt('feather_native_camera_advanced',0)==1 and GetConvarInt('feather_native_binoculars_improved',0)==1)
-                and not (spec.slot=='weapon_utility_septenary' and GetConvarInt('feather_native_davy_lantern',0)==1
-                    and GetConvarInt('feather_native_binoculars',0)==1 and GetConvarInt('feather_native_camera',0)==1
-                    and GetConvarInt('feather_native_camera_advanced',0)==1 and GetConvarInt('feather_native_binoculars_improved',0)==1
-                    and GetConvarInt('feather_native_metal_detector',0)==1)
-                and not (spec.slot=='weapon_utility_octonary' and GetConvarInt('feather_native_davy_lantern',0)==1
-                    and GetConvarInt('feather_native_binoculars',0)==1 and GetConvarInt('feather_native_camera',0)==1
-                    and GetConvarInt('feather_native_camera_advanced',0)==1 and GetConvarInt('feather_native_binoculars_improved',0)==1
-                    and GetConvarInt('feather_native_fishing_rod',0)==1))
+                and (GetConvarInt('feather_native_lasso_reinforced',1)==1 or GetConvarInt('feather_native_davy_lantern',1)==1))
+                and not (spec.slot=='weapon_utility_tertiary' and GetConvarInt('feather_native_davy_lantern',1)==1
+                    and GetConvarInt('feather_native_binoculars',1)==1)
+                and not (spec.slot=='weapon_utility_quaternary' and GetConvarInt('feather_native_davy_lantern',1)==1
+                    and GetConvarInt('feather_native_binoculars',1)==1 and GetConvarInt('feather_native_camera',1)==1)
+                and not (spec.slot=='weapon_utility_quinary' and GetConvarInt('feather_native_davy_lantern',1)==1
+                    and GetConvarInt('feather_native_binoculars',1)==1 and GetConvarInt('feather_native_camera',1)==1
+                    and GetConvarInt('feather_native_camera_advanced',1)==1)
+                and not (spec.slot=='weapon_utility_senary' and GetConvarInt('feather_native_davy_lantern',1)==1
+                    and GetConvarInt('feather_native_binoculars',1)==1 and GetConvarInt('feather_native_camera',1)==1
+                    and GetConvarInt('feather_native_camera_advanced',1)==1 and GetConvarInt('feather_native_binoculars_improved',1)==1)
+                and not (spec.slot=='weapon_utility_septenary' and GetConvarInt('feather_native_davy_lantern',1)==1
+                    and GetConvarInt('feather_native_binoculars',1)==1 and GetConvarInt('feather_native_camera',1)==1
+                    and GetConvarInt('feather_native_camera_advanced',1)==1 and GetConvarInt('feather_native_binoculars_improved',1)==1
+                    and GetConvarInt('feather_native_metal_detector',1)==1)
+                and not (spec.slot=='weapon_utility_octonary' and GetConvarInt('feather_native_davy_lantern',1)==1
+                    and GetConvarInt('feather_native_binoculars',1)==1 and GetConvarInt('feather_native_camera',1)==1
+                    and GetConvarInt('feather_native_camera_advanced',1)==1 and GetConvarInt('feather_native_binoculars_improved',1)==1
+                    and GetConvarInt('feather_native_fishing_rod',1)==1))
             or (spec.action~='equip' and spec.action~='unequip')
             or type(context.epoch)~='string' or type(context.ticket)~='string'
             or type(spec.lifecycleSnapshot)~='table' or type(spec.lifecycleWear)~='table' then return denied() end
         context,spec=copy(context),copy(spec)
         local function current()
             if Config.CharacterAmmunitionEnabled~=true
-                or GetConvarInt('feather_native_utility',0)~=1
-                or (spec.lassoFamily and GetConvarInt('feather_native_lasso_reinforced',0)~=1)
-                or (spec.davyFamily and GetConvarInt('feather_native_davy_lantern',0)~=1)
-                or (spec.binocularsFamily and GetConvarInt('feather_native_binoculars',0)~=1)
-                or (spec.cameraFamily and GetConvarInt('feather_native_camera',0)~=1)
-                or (spec.advancedCameraFamily and GetConvarInt('feather_native_camera_advanced',0)~=1)
-                or (spec.metalDetectorFamily and GetConvarInt('feather_native_metal_detector',0)~=1)
-                or (spec.fishingRodFamily and GetConvarInt('feather_native_fishing_rod',0)~=1)
-                or (spec.improvedBinocularsFamily and GetConvarInt('feather_native_binoculars_improved',0)~=1)
+                or GetConvarInt('feather_native_utility',1)~=1
+                or (spec.lassoFamily and GetConvarInt('feather_native_lasso_reinforced',1)~=1)
+                or (spec.davyFamily and GetConvarInt('feather_native_davy_lantern',1)~=1)
+                or (spec.binocularsFamily and GetConvarInt('feather_native_binoculars',1)~=1)
+                or (spec.cameraFamily and GetConvarInt('feather_native_camera',1)~=1)
+                or (spec.advancedCameraFamily and GetConvarInt('feather_native_camera_advanced',1)~=1)
+                or (spec.metalDetectorFamily and GetConvarInt('feather_native_metal_detector',1)~=1)
+                or (spec.fishingRodFamily and GetConvarInt('feather_native_fishing_rod',1)~=1)
+                or (spec.improvedBinocularsFamily and GetConvarInt('feather_native_binoculars_improved',1)~=1)
                 or GetResourceState('feather-weapons')~='started' then return false end
             local ok,v=pcall(function()
                 return exports['feather-core']:IsSessionCurrent(context.actorSource,context.sessionId,context.characterId)==true
