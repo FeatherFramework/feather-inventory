@@ -18,6 +18,19 @@ exports('AwaitReady', function(timeoutMs)
 end)
 
 function StartAPI()
+  exports('GetCharacterStackExchangeContract', function()
+    return CharacterStackExchange.Contract()
+  end)
+  for name, mode in pairs({ ExchangeCharacterStacksOnce='apply',
+    InspectCharacterStackExchange='inspect', CloseCharacterStackExchange='close' }) do
+    local operation = mode
+    exports(name, function(request)
+      local caller = GetInvokingResource()
+      local ready = InventoryReadyResult()
+      if not ready.ok then return ready end
+      return CharacterStackExchange.Run(operation, request, caller)
+    end)
+  end
   for name,method in pairs({GetCharacterCollection='Get',GetCharacterCollectionItem='Item',SetCharacterCollectionEquipment='Batch',RetireCharacterCollectionItemsOnce='Retire',TransferCharacterCollectionItemsOnce='Transfer'}) do
     local operation=method
     exports(name,function(request)
@@ -241,6 +254,10 @@ function StartAPI()
   GrantOnceAPI.Start()
   ShopCheckoutAPI.Start()
   ConsumptionOnceAPI.Start()
+  local exchangeReady, exchangeError = pcall(CharacterStackExchange.Start)
+  if not exchangeReady then
+    print('[feather-inventory] stack exchange unavailable: ' .. tostring(exchangeError))
+  end
   InventoryMoveRecovery.Start()
   RegisterCharacterStart(inventoryServerAPI)
   RegisterGroundInventory()

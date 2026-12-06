@@ -19,7 +19,7 @@ local function query(sql,p)
  if sql:find('SELECT SUM(',1,true) then return {{weight=tostring(publicWeight)}} end
  if sql:find('SELECT COALESCE(SUM(',1,true) then return {{weight=tostring(publicWeight)}} end
  if sql:find('SELECT `max_weight`',1,true) then return {{max_weight=weightLimit,ignore_item_limit=0,max_slots=2}} end
- if sql:find('GROUP BY `slot_index`',1,true) then return {{slot_index=0,item_id=11,count=1}} end
+ if sql:find('ORDER BY `slot_index`, `id` FOR UPDATE',1,true) then return {{slot_index=0,item_id=11}} end
  if sql:find('FROM `items` WHERE `name`',1,true) then return {{id=10,max_quantity=maximum,max_stack_size=1,
   weight=definitionWeight,instance_mode='unique'}} end
  if sql:find('FROM `inventory_blacklist`',1,true) then return {} end

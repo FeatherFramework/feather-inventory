@@ -1,9 +1,9 @@
 # Feather Inventory
 
-Version **0.20.0** adds atomic shop basket delivery, direct utility replacement
-actions and default-on utility integration for Weapons **0.28.0** and Shops
-**0.6.0**. Unverified throwable recovery remains uncredited.
-See [release notes](docs/release-0.20.0.md).
+Version **0.21.0** adds atomic character stack exchanges with durable receipts
+for BCC Craft. Pair this release with Weapons **0.28.1** and Shops **0.6.1**.
+See the [0.20.0 release notes](docs/release-0.20.0.md) for basket checkout
+and utility integration.
 
 The existing type-separated Regular-arrow recovery remains available.
 Regular-arrow support defaults on: funded shot debits create arrow allowances
