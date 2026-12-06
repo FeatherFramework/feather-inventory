@@ -531,9 +531,10 @@ end
 --
 -- Guards receive the locked row snapshot, so they run inside the transaction
 -- without re-querying the locked item through another connection.
-function InventoryControllers.MoveSlotItems(fromInventory, fromSlot, toInventory, toSlot, context)
+function InventoryControllers.MoveSlotItems(fromInventory, fromSlot, toInventory, toSlot, context, probe)
   local crossInventory = tostring(fromInventory) ~= tostring(toInventory)
   context = MutationContext(context, context and context.reason or 'slot_move')
+  if probe then context._moveProbeConnection = probe.captureConnection end
   local movedRows, occupantRows = {}, {}
   local movedFacts, occupantFacts = {}, {}
   local failureCode, failureMessage
@@ -550,6 +551,14 @@ function InventoryControllers.MoveSlotItems(fromInventory, fromSlot, toInventory
       query, fromInventory, fromSlot, toInventory, toSlot, context)
     if not accepted then
       failureCode, failureMessage = code, message
+      return false
+    end
+    if probe and not probe.current() then
+      failureCode, failureMessage = 'stale_session', 'The probe character session changed.'
+      return false
+    end
+    if probe and (#moving ~= 1 or #occupant ~= 0) then
+      failureCode, failureMessage = 'conflict', 'The probe requires one source item and an empty destination slot.'
       return false
     end
 
@@ -768,9 +777,11 @@ end
 -- @param query The transaction-bound query function
 -- @param inventory Raw inventory.id
 -- @param checkItems { { item = name, quantity = n }, ... }
--- @return true, or false plus a code and message
+-- @param lockedDefinition Optional complete item definition locked in this transaction
+-- @return true, nil, nil, slot capacity and locked occupied rows on success;
+-- false, code, message on refusal
 --
-function InventoryControllers.AcceptanceInTransaction(query, inventory, checkItems, returningCarriedIds)
+function InventoryControllers.AcceptanceInTransaction(query, inventory, checkItems, returningCarriedIds, lockedDefinition)
   local invRows = query(
     'SELECT `max_weight`, `ignore_item_limit`, `max_slots` FROM `inventory` WHERE `id`=? FOR UPDATE;',
     { inventory })
@@ -787,18 +798,19 @@ function InventoryControllers.AcceptanceInTransaction(query, inventory, checkIte
   -- same free slots between this read and our writes. This lock is the entire
   -- reason two concurrent transfers can no longer both pass the pre-check.
   local occupiedRows = query([[
-    SELECT `slot_index`, `item_id`, COUNT(*) AS `count`
+    SELECT `slot_index`, `item_id`, `metadata`
     FROM `inventory_items`
     WHERE `inventory_id`=? AND `slot_index` IS NOT NULL
-    GROUP BY `slot_index`, `item_id` FOR UPDATE;
-  ]], { inventory })
+    ORDER BY `slot_index`, `id` FOR UPDATE;
+  ]], { inventory }) or {}
 
   local occupied, stackRoom = {}, {}
-  for _, row in ipairs(occupiedRows or {}) do
-    occupied[tonumber(row.slot_index)] = true
+  for _, row in ipairs(occupiedRows) do
+    local slot = tonumber(row.slot_index)
+    occupied[slot] = true
     local key = tostring(row.item_id)
     stackRoom[key] = stackRoom[key] or {}
-    table.insert(stackRoom[key], tonumber(row.count) or 0)
+    stackRoom[key][slot] = (stackRoom[key][slot] or 0) + 1
   end
 
   local freeSlots = 0
@@ -820,10 +832,13 @@ function InventoryControllers.AcceptanceInTransaction(query, inventory, checkIte
   local addedWeight = 0
 
   for _, entry in ipairs(checkItems) do
-    local defRows = query(
-      'SELECT `id`, `max_quantity`, `max_stack_size`, `weight`, `instance_mode` FROM `items` WHERE `name`=? LIMIT 1;',
-      { entry.item })
-    local def = defRows and defRows[1]
+    local def = lockedDefinition and lockedDefinition.name == entry.item and lockedDefinition
+    if not def then
+      local defRows = query(
+        'SELECT `id`, `max_quantity`, `max_stack_size`, `weight`, `instance_mode` FROM `items` WHERE `name`=? LIMIT 1;',
+        { entry.item })
+      def = defRows and defRows[1]
+    end
     if not def then
       return false, 'invalid_item', 'Item does not exist.'
     end
@@ -851,7 +866,7 @@ function InventoryControllers.AcceptanceInTransaction(query, inventory, checkIte
     local stackSize = math.max(tonumber(def.max_stack_size) or 1, 1)
     local room = 0
     if def.instance_mode ~= 'unique' then
-      for _, used in ipairs(stackRoom[tostring(def.id)] or {}) do
+      for _, used in pairs(stackRoom[tostring(def.id)] or {}) do
         if used < stackSize then
           room = room + (stackSize - used)
         end
@@ -874,7 +889,7 @@ function InventoryControllers.AcceptanceInTransaction(query, inventory, checkIte
     return false, 'weight_limit', 'Max Weight Exceeded.'
   end
 
-  return true
+  return true, nil, nil, capacity, occupiedRows
 end
 
 -- (INV-01 root cause / INV-09) Previously moved every item by raw id with

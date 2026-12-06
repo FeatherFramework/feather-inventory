@@ -161,6 +161,11 @@ function RunLegacyStyleTransaction(body, metrics, context)
             return InventoryMutationMetrics.Measure(metrics, 'sqlMs', tx.raw,
                 sql, table.unpack(params or {}, 1, CountPlaceholders(sql)))
         end
+        local observe = context and context._moveProbeConnection
+        if observe then
+            context._moveProbeConnection = nil
+            observe(tonumber(query('SELECT CONNECTION_ID() AS connection_id', {})[1].connection_id))
+        end
         if InventoryDelegation and not InventoryDelegation.LockSnapshot(query, snapshot) then return false end
         local result = body(query)
         if InventoryDelegation and not InventoryDelegation.EndSnapshot(snapshot) then return false end
@@ -205,9 +210,11 @@ end
 -- @return committed (boolean), bodyResult (any), bodyError (string|nil)
 --
 
-local function RunInTransaction(body, context)
+local function RunInTransaction(body, context, observe)
     local function Perform(snapshot)
     local bodyResult, bodyError
+    local timing = context.stackExchangeTiming
+    local finishing
 
     -- (Weapons review #1) pcall returns (executed, value). Reading only the
     -- first is how a transaction that returned false WITHOUT raising gets
@@ -223,9 +230,13 @@ local function RunInTransaction(body, context)
         local function query(sql, params)
             return tx.raw(sql, table.unpack(params or {}, 1, CountPlaceholders(sql)))
         end
+        if observe then
+            observe(tonumber(query('SELECT CONNECTION_ID() AS connection_id', {})[1].connection_id))
+        end
         if InventoryDelegation and not InventoryDelegation.LockSnapshot(query, snapshot) then return false end
         local ok, result = pcall(body, query)
         if not ok then
+            if timing then finishing = GetGameTimer() end
             bodyError = tostring(result)
             return false
         end
@@ -233,12 +244,16 @@ local function RunInTransaction(body, context)
         -- rejection, not a crash: roll back, but preserve its reason.
         if type(result) == 'table' and result.ok == false then
             bodyResult = result
+            if timing then finishing = GetGameTimer() end
             return false
         end
         bodyResult = result
-        if InventoryDelegation and not InventoryDelegation.EndSnapshot(snapshot) then return false end
+        local allowed = not InventoryDelegation or InventoryDelegation.EndSnapshot(snapshot)
+        if timing then finishing = GetGameTimer() end
+        if not allowed then return false end
         return true
     end)
+    if finishing then timing.finishMs = (GetGameTimer() - finishing) & 0xffffffff end
 
     if not executed then
         -- A provider exception does not establish rollback. Preserve its
@@ -461,13 +476,23 @@ end
 -- unique item is never briefly visible without its state -- the atomic
 -- creation the review asks for.
 --
-function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedDefinition)
+local function AddQuantity(self, inventoryId, definitionId, quantity, metadata, expectedDefinition, lockedDefinition)
     local wanted = math.floor(tonumber(quantity) or 0)
     if wanted < 1 then
         return Result.Err(Result.Codes.INVALID_INPUT, 'Quantity must be at least 1.')
     end
 
+    local timing = self.context.stackExchangeTiming
+    local started = timing and GetGameTimer()
+    local function mark(stage)
+        if not timing then return end
+        local now = GetGameTimer()
+        timing[stage] = (timing[stage] or 0) + ((now - started) & 0xffffffff)
+        started = now
+    end
+
     local denied = self:RequireAccess(inventoryId, InventoryAPI.AccessModes.INSERT)
+    mark('creditAccessMs')
     if denied then return denied end
 
     -- Checkout needs the item policy locked, but never edits the shared catalog
@@ -476,8 +501,12 @@ function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedD
     local definitionSql = expectedDefinition
         and 'SELECT `name`, `type`, `max_stack_size`, `instance_mode`, `archived_at` FROM `items` WHERE `id`=? LIMIT 1 LOCK IN SHARE MODE;'
         or 'SELECT `name`, `max_stack_size`, `instance_mode`, `archived_at` FROM `items` WHERE `id`=? LIMIT 1 FOR UPDATE;'
-    local defRows = self.query(definitionSql, { definitionId })
-    local def = defRows and defRows[1]
+    local def = lockedDefinition
+    if not def then
+        local defRows = self.query(definitionSql, { definitionId })
+        def = defRows and defRows[1]
+    end
+    mark('creditDefinitionMs')
     if not def then
         return Result.Err(Result.Codes.NOT_FOUND, 'Item definition does not exist.')
     end
@@ -511,8 +540,9 @@ function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedD
     -- runs with `actorSource = nil` and is exempt from RequireAccess by
     -- design, but nothing exempts it from what an inventory can physically
     -- hold.
-    local accepted, code, message = InventoryControllers.AcceptanceInTransaction(
-        self.query, inventoryId, { { item = def.name, quantity = wanted } })
+    local accepted, code, message, capacity, occupiedRows = InventoryControllers.AcceptanceInTransaction(
+        self.query, inventoryId, { { item = def.name, quantity = wanted } }, nil, lockedDefinition)
+    mark('creditPolicyMs')
     if not accepted then
         return Result.Err(code or Result.Codes.LIMIT_EXCEEDED,
             message or 'Inventory cannot accept these items.',
@@ -531,18 +561,10 @@ function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedD
         end
     end
 
-    -- Lock the destination's occupied compartments so a concurrent transfer
-    -- cannot claim the same ones between this read and the inserts below.
-    local occupiedRows = self.query([[
-        SELECT `slot_index`, `item_id`, `metadata`
-        FROM `inventory_items`
-        WHERE `inventory_id`=? AND `slot_index` IS NOT NULL
-        ORDER BY `slot_index`, `id` FOR UPDATE;
-    ]], { inventoryId })
-
+    -- Reuse the ordered, locked rows from the capacity check for placement.
     local occupied, joinCandidates = {}, {}
     local slots = {}
-    for _, row in ipairs(occupiedRows or {}) do
+    for _, row in ipairs(occupiedRows) do
         local slot = tonumber(row.slot_index)
         occupied[slot] = true
         slots[slot] = slots[slot] or {}
@@ -557,10 +579,6 @@ function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedD
             joinCandidates[#joinCandidates + 1] = {slot = slot, count = #rows}
         end
     end
-
-    local capacityRows = self.query('SELECT `max_slots` FROM `inventory` WHERE `id`=? LIMIT 1;', { inventoryId })
-    local capacity = tonumber(capacityRows and capacityRows[1] and capacityRows[1].max_slots)
-        or tonumber(Config.maxItemSlots) or 0
 
     table.sort(joinCandidates, function(a, b) return a.slot < b.slot end)
     local currentSlot, currentCount, joinIndex = nil, 0, 1
@@ -595,6 +613,7 @@ function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedD
         placements[#placements + 1] = currentSlot
         currentCount = currentCount + 1
     end
+    mark('creditSlotPlanMs')
 
     local size = math.floor(math.max(1, math.min(200, tonumber(Config.UpdateBatchSize) or 100)))
     for first = 1, #placements, size do
@@ -618,6 +637,7 @@ function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedD
             created[#created + 1] = id
         end
     end
+    mark('creditInsertMs')
 
     self.created = self.created or {}
     for _, id in ipairs(created) do
@@ -626,6 +646,21 @@ function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedD
     end
 
     return Result.Ok(created)
+end
+
+function Tx:AddQuantity(inventoryId, definitionId, quantity, metadata, expectedDefinition)
+    return AddQuantity(self, inventoryId, definitionId, quantity, metadata, expectedDefinition)
+end
+
+-- Exchange-only composition. Definitions and rows are locked by the same transaction.
+function TransactionAPI.CreditLockedExchangeOutput(tx, inventoryId, definition, quantity)
+    return AddQuantity(tx, inventoryId, tonumber(definition.id), quantity, nil, { name = definition.name }, definition)
+end
+
+function TransactionAPI.DebitLockedExchangeInputs(tx, inventoryId, definitionId, rows)
+    local denied = tx:RequireAccess(inventoryId, InventoryAPI.AccessModes.REMOVE)
+    if denied then return denied end
+    return DeleteLockedInstances(tx, inventoryId, definitionId, rows)
 end
 
 ---
@@ -867,7 +902,7 @@ end
 -- @param fn function(tx) -> value | Result
 -- @return Result
 --
-function TransactionAPI.Transaction(context, fn)
+function TransactionAPI.Transaction(context, fn, observe)
     context = context or {}
     if type(fn) ~= 'function' and not (type(fn) == 'table'
         and type(rawget(fn, '__cfx_functionReference')) == 'string') then
@@ -886,7 +921,7 @@ function TransactionAPI.Transaction(context, fn)
     local committed, bodyResult, bodyError, providerError = RunInTransaction(function(query)
         handle = NewTx(query, context)
         return fn(handle)
-    end, context)
+    end, context, observe)
 
     if providerError~=nil then
         if TransactionAPI.IsUnknownProviderFailure(providerError) then

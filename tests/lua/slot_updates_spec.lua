@@ -4,6 +4,7 @@ local root = arg and arg[1] or '.'
 Config = { UpdateBatchSize = 100, maxItemSlots = 20, maxWeight = 1000 }
 Boolean = { [true] = true, [false] = false, [1] = true, [0] = false }
 local convars, rows, policies, definitions, restrictions, events, writes, failWrite, throwWrite, denied, accessDenied, preflightReads, groundCreated, broadcasts, containerEvents, beforeTransaction
+local occupiedSlotReads, definitionReads
 local clock = 0
 GetGameTimer = function() clock = clock + 1; return clock end
 GetConvarInt = function(name, fallback) return convars[name] or fallback end
@@ -46,6 +47,7 @@ local function selectRows(predicate)
   return result
 end
 local function query(sql, params)
+  if sql == 'SELECT CONNECTION_ID() AS connection_id' then return {{connection_id=42}} end
   if sql:match('^INSERT INTO `inventory_items`') then
     writes = writes + 1
     if writes == throwWrite then error('injected insert failure') end
@@ -96,7 +98,7 @@ local function query(sql, params)
   elseif sql:find('WHERE ii.`inventory_id` IN', 1, true) and not sql:find('FOR UPDATE', 1, true) then
     return selectRows(function(row) return row.inventory_id == params[1] or row.inventory_id == params[2] end)
   elseif sql:find('FROM `inventory`', 1, true) then
-    assert(sql:find('FOR UPDATE', 1, true) or sql:find('SELECT `max_slots`', 1, true), 'Policy must be locked')
+    assert(sql:find('FOR UPDATE', 1, true), 'Policy must be locked and its slot limit reused')
     local result, seen = {}, {}
     for _, id in ipairs(params) do
       if policies[id] and not seen[id] then result[#result + 1] = copy(policies[id]); seen[id] = true end
@@ -115,6 +117,7 @@ local function query(sql, params)
   elseif sql:find('FROM `items` WHERE `id`', 1, true) then
     return definitions[params[1]] and { copy(definitions[params[1]]) } or {}
   elseif sql:find('FROM `items` WHERE `name`', 1, true) then
+    definitionReads = definitionReads + 1
     for _, def in pairs(definitions) do if def.name == params[1] then return { copy(def) } end end
     return {}
   elseif sql:find('COALESCE(SUM', 1, true) then
@@ -122,6 +125,7 @@ local function query(sql, params)
     for _, row in ipairs(rows) do if row.inventory_id == params[1] then weight = weight + row.weight end end
     return { { weight = weight } }
   elseif sql:find('GROUP BY `slot_index`', 1, true) then
+    occupiedSlotReads = occupiedSlotReads + 1
     local groups = {}
     for _, row in ipairs(rows) do
       if row.inventory_id == params[1] then
@@ -140,6 +144,7 @@ local function query(sql, params)
       return selectRows(function(row) return row.inventory_id == params[1] and selected[row.id] end)
     end
     if sql:find('`slot_index` IS NOT NULL', 1, true) then
+      occupiedSlotReads = occupiedSlotReads + 1
       return selectRows(function(row) return row.inventory_id == params[1] and row.slot_index ~= nil end)
     end
     assert(sql:find('FOR UPDATE', 1, true), 'Item snapshot must be locked')
@@ -198,6 +203,7 @@ UpdateClientWithGroundLocations = function() broadcasts = broadcasts + 1 end
 Config.Dropped = { GroupingRadius = 1 }
 
 local function reset()
+  occupiedSlotReads, definitionReads = 0, 0
   Config.UpdateBatchSize, Config.MutationTiming = 100, false
   convars, rows, definitions, restrictions, events = {}, {}, {}, {}, {}
   writes, failWrite, throwWrite, denied, accessDenied = 0, nil, nil, nil, false
@@ -231,6 +237,61 @@ local total = 0
 local function test(name, body)
   reset(); body(); total = total + 1; print('PASS ' .. name)
 end
+
+test('stack exchange timing reports credit phases while preserving placement', function()
+  add(1, 1, 0, 1, 1)
+  local timing = {}
+  local result = TransactionAPI.Transaction({stackExchangeTiming=timing}, function(tx)
+    return tx:AddQuantity(1, 1, 2)
+  end)
+  assert(result.ok, result.error and result.error.message)
+  assert(#result.value == 2 and #rows == 3)
+  assert(occupiedSlotReads == 1, 'Capacity and placement must share one occupied-slot read')
+  assert(rows[2].inventory_id == 1 and rows[3].inventory_id == 1)
+  assert(rows[2].slot_index ~= nil and rows[3].slot_index == rows[2].slot_index)
+  for _, stage in ipairs({'creditAccessMs', 'creditDefinitionMs', 'creditPolicyMs',
+    'creditSlotPlanMs', 'creditInsertMs', 'finishMs'}) do
+    assert(type(timing[stage]) == 'number', stage)
+  end
+end)
+
+test('exchange credit uses the locked definition for the quantity policy', function()
+  add(1, 1, 0, 1, 1)
+  definitions[1].max_quantity = 1
+  local result = TransactionAPI.Transaction({}, function(tx)
+    return TransactionAPI.CreditLockedExchangeOutput(tx, 1, definitions[1], 1)
+  end)
+  assert(not result.ok and result.error.code == 'item_limit')
+  assert(definitionReads == 0 and #rows == 1)
+end)
+
+test('contention probe observes the connection and moves only the nominated unit to an empty slot', function()
+  local observed
+  local previousDelegation = InventoryDelegation
+  InventoryDelegation = {
+    Transaction=function(_, run) return run({}) end,
+    LockSnapshot=function()
+      assert(observed == 42, 'Connection must be reported before access locks')
+      return true
+    end,
+    EndSnapshot=function() return true end
+  }
+  local probe = {
+    captureConnection=function(id) observed=id end,
+    current=function() return true end
+  }
+  add(2, 1, 0, 1, 1)
+  local before = copy(rows)
+  assert(not InventoryControllers.MoveSlotItems(1, 0, 2, 0, {expectedItemId=1}, probe))
+  unchanged(before)
+  assert(observed == 42 and writes == 0)
+  reset()
+  observed = nil
+  add(1, 1, 0, 1, 1)
+  assert(InventoryControllers.MoveSlotItems(1, 0, 2, 0, {expectedItemId=1}, probe))
+  assert(count(2, 0) == 1)
+  InventoryDelegation = previousDelegation
+end)
 
 test('200 rows become two writes; IDs, metadata, revisions and events preserved', function()
   add(200, 1, 0, 1, 1, 'document')
