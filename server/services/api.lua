@@ -18,6 +18,10 @@ exports('AwaitReady', function(timeoutMs)
 end)
 
 function StartAPI()
+  exports('EnsureItemDefinitions',function(request)
+    if InventoryReadiness.state~='ready' then return InventoryReadyResult() end
+    return ItemDefinitionAPI.Ensure(request,GetInvokingResource())
+  end)
   exports('GetCharacterStackExchangeContract', function()
     return CharacterStackExchange.Contract()
   end)
