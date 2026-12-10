@@ -3,6 +3,33 @@ Config = {}
 -- Development commands are opt-in and remain ACE-restricted.
 Config.DevMode = false
 
+-- Catalog installation only; no item grants or existing-definition changes.
+-- Add future resources with their exact permitted item names.
+Config.TrustedItemDefinitionCallers = {
+    ['bcc-stables'] = {
+        horsebrush = true,
+        consumable_haycube = true,
+        consumable_carrots = true,
+        consumable_apple = true,
+        consumable_horse_reviver = true,
+        oil_lantern = true,
+        diamond = true,
+        horse_saddle = true,
+        horse_saddlecloth = true,
+        horse_stirrups = true,
+        horse_saddle_horn = true,
+        horse_saddlebag = true,
+        horse_bedroll = true,
+        horse_bridle = true,
+        horse_holster = true,
+        horse_horseshoes = true,
+        horse_mask = true,
+        horse_mane = true,
+        horse_tail = true,
+        horse_mustache = true,
+    },
+}
+
 -- Durable ordinary-item fulfillment; callers supply a stable operation ID.
 Config.TrustedIdempotentGrantCallers = {
     ['feather-shops'] = true,

@@ -1,5 +1,8 @@
 # Feather Inventory
 
+Version **0.22.0** adds scoped startup item definition installation for trusted
+gameplay resources, with Stables configured by default.
+
 Version **0.21.0** adds atomic character stack exchanges with durable receipts
 for BCC Craft. Pair this release with Weapons **0.28.1** and Shops **0.6.1**.
 See the [0.20.0 release notes](docs/release-0.20.0.md) for basket checkout
@@ -1684,3 +1687,22 @@ item metadata, placement identity, collector ledger and receipt commit together;
 readback is mutation-free. The primitive now loads for a guarded released-authority commit export. Public
 recovery admission and world placement remain unactivated. Live shared pickup
 acceptance remains pending.
+
+
+### Generic startup item definitions
+
+`EnsureItemDefinitions({items={...}})` installs missing ordinary stack/unique item
+catalog definitions for trusted server resources. Await Inventory readiness first.
+`Config.TrustedItemDefinitionCallers[resourceName]` maps exact permitted item names
+to `true`; future resources use the same export with their own allowlist.
+Each item supplies `name`, `displayName`, `description`, `category`, `maxQuantity`,
+`maxStackSize`, `weight`, `usable` (boolean) and `instanceMode` (`stack` or `unique`).
+Batches contain 1-100 definitions. Unique definitions require stack size 1.
+The result uses the normal Inventory envelope, with `value.definitions[name]=id`.
+The calling resource is derived from GetInvokingResource, never request data.
+Categories are created as needed, then one batched insert and locked read validate
+all definitions in a transaction. Existing definitions are preserved; archived,
+wrong-type/mode or incompatible single-slot definitions refuse the whole batch.
+No inventory instances, grants, equipment or contents are changed. Lost replies
+can be retried safely. This API does not synchronize/rewrite catalog defaults.
+Stables uses it for its 20 definitions during automatic clean-install startup.
