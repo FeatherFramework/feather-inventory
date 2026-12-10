@@ -79,7 +79,7 @@ function NativeLifecycleWear.Apply(tx,spec,current,guardContext)
     if not header or not header[1] or current()~=true then return Result.Err('lifecycle_wear_refused','Current inventory required.') end
     local equipment=tx.query([[SELECT ce.slot, ce.inventory_items_id, ii.row_revision, inv.character_id AS owner_character
         FROM character_equipment ce LEFT JOIN inventory_items ii ON ii.id=ce.inventory_items_id
-        LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? ORDER BY ce.slot FOR UPDATE]],{spec.characterId})
+        LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? AND (ce.slot='weapon' OR LEFT(ce.slot,7)='weapon_') ORDER BY ce.slot FOR UPDATE]],{spec.characterId})
     if type(equipment)~='table' or current()~=true then return Result.Err('lifecycle_wear_refused','Current equipment required.') end
     local slots={}
     for _,row in ipairs(equipment) do

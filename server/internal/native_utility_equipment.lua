@@ -72,7 +72,7 @@ function U.Read(tx,characterId,authority,locked)
     if locked then rows=locked.ReadEquipment(tx,characterId)
     else rows=tx.query([[SELECT ce.slot, ce.inventory_items_id, ii.row_revision, inv.character_id AS owner_character
         FROM character_equipment ce LEFT JOIN inventory_items ii ON ii.id=ce.inventory_items_id
-        LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? ORDER BY ce.slot FOR UPDATE]],{characterId}) end
+        LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? AND (ce.slot='weapon' OR LEFT(ce.slot,7)='weapon_') ORDER BY ce.slot FOR UPDATE]],{characterId}) end
     if type(rows)~='table' or not current(authority) then return denied() end
     local expected,ids={},{}
     for _,r in ipairs(rows) do

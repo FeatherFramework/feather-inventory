@@ -43,6 +43,13 @@ local tx={query=function(sql,args)
  if sql:find('SELECT revision, pools',1,true)==1 then return {{revision=16,pools={ammo_revolver_regular=0,ammo_tomahawk_regular=1}}} end
  if sql:find('FROM character_equipment',1,true) then
   if sql:find('ce.slot IN',1,true) then return {copy(rows[1]),copy(rows[2])} end
+  if sql:find("LEFT(ce.slot,7)='weapon_'",1,true) then
+   local weapons={}
+   for _,row in ipairs(rows) do
+    if row.slot=='weapon' or row.slot:sub(1,7)=='weapon_' then weapons[#weapons+1]=copy(row) end
+   end
+   return weapons
+  end
   return copy(rows)
  end
  if sql:find('SELECT ii.id',1,true)==1 then return items[args[1]] and {copy(items[args[1]])} or {} end
@@ -60,6 +67,11 @@ assert(#queries==17)
 dofile('server/internal/native_equipment_snapshot.lua')
 queries={}; local optimized=assert(CharacterAmmunitionAPI.RuntimeSnapshot(context,limits,'feather-weapons').value)
 assert(equal(old,optimized) and #queries==3,'same projections with3 queries, not16')
+rows[#rows+1]={slot='horse_bag_test',inventory_items_id=5,id=5,row_revision=0,itemName='horse_saddlebag'}
+rows[#rows+1]={slot='tack_stir_2',inventory_items_id=3,id=3,row_revision=0,itemName='horse_stirrups'}
+queries={}
+assert(equal(old,CharacterAmmunitionAPI.RuntimeSnapshot(context,limits,'feather-weapons').value),
+ 'horse-owned tack with no character inventory owner must not block Weapons activation')
 queries={}; local preflight=assert(registered.ReadNativeEquipmentTransition(context,171).value)
 assert(equal(oldPreflight,preflight) and #queries==3,'unassigned candidate preflight3 queries, not17')
 queries={}; assert(registered.ReadNativeEquipmentTransition(context,172).ok and #queries==2,'assigned candidate reuses locked row')
