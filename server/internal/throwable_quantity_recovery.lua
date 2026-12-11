@@ -105,6 +105,9 @@ function Q.Claim(tx,context,spec,current)
  elseif ammoId~='ammo_tomahawk_regular' then
   local unconfirmed={ammo_tomahawk_ancient=1,ammo_bolas_regular=3,ammo_bolas_hawkmoth=3,
    ammo_bolas_ironspiked=3,ammo_bolas_intertwined=3,ammo_dynamite=8,ammo_molotov=8,ammo_poisonbottle=8}
+  if type(GetConvar)=='function' and GetConvar('feather_volatile_throwables','1')=='1' then
+   unconfirmed.ammo_dynamite_volatile=8;unconfirmed.ammo_molotov_volatile=8
+  end
   if not unconfirmed[ammoId] or type(GetConvar)~='function' or GetConvar('feather_throwable_quantities','1')~='1' then return denied() end
   cap=unconfirmed[ammoId];recoverable=false
   namespace='unconfirmed-throwable-recovery-v1:'..ammoId;kind='unconfirmed_throwable_recovery'
