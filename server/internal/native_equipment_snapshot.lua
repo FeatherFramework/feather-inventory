@@ -13,11 +13,14 @@ function NativeEquipmentSnapshot.With(tx,characterId,authority,headerLocked,body
         local rows=tx.query('SELECT id FROM inventory WHERE character_id=? LIMIT 1 FOR UPDATE',{characterId})
         if type(rows)~='table' or #rows~=1 or not current(authority) then return denied() end
     end
+    -- Horse tack shares character_equipment but belongs to a horse inventory.
+    -- Only the Weapons slot namespace participates in this ownership snapshot.
     local rows=tx.query([[SELECT ce.slot, ce.slot AS equipped_slot, ce.inventory_items_id,
         ii.id, ii.row_revision, ii.metadata, i.name AS itemName, inv.character_id AS owner_character
         FROM character_equipment ce LEFT JOIN inventory_items ii ON ii.id=ce.inventory_items_id
         LEFT JOIN items i ON i.id=ii.item_id LEFT JOIN inventory inv ON inv.id=ii.inventory_id
-        WHERE ce.character_id=? ORDER BY ce.slot FOR UPDATE]],{characterId})
+        WHERE ce.character_id=? AND (ce.slot='weapon' OR LEFT(ce.slot,7)='weapon_')
+        ORDER BY ce.slot FOR UPDATE]],{characterId})
     if type(rows)~='table' or not current(authority) then return denied() end
     local slots,items={},{}
     for _,r in ipairs(rows) do

@@ -51,7 +51,7 @@ function NativeRepairCommit.Apply(tx,spec,current)
     if type(spec.expected)~='table' then return denied('Expected equipment snapshot required.') end
     local rows=tx.query([[SELECT ce.slot, ce.inventory_items_id, ii.row_revision, inv.character_id AS owner_character
         FROM character_equipment ce LEFT JOIN inventory_items ii ON ii.id=ce.inventory_items_id
-        LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? ORDER BY ce.slot FOR UPDATE]],{spec.characterId})
+        LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? AND (ce.slot='weapon' OR LEFT(ce.slot,7)='weapon_') ORDER BY ce.slot FOR UPDATE]],{spec.characterId})
     if current()~=true or type(rows)~='table' then return denied('Equipment unavailable.') end
     local seen={}
     for _,row in ipairs(rows) do
@@ -81,7 +81,7 @@ function NativeRepairCommit.Apply(tx,spec,current)
     if current()~=true then return denied('Repair authority changed during metadata write.') end
     if not written or not written.ok then return written or denied('Repair revision changed.') end
     local final=tx.query([[SELECT slot, inventory_items_id FROM character_equipment
-        WHERE character_id=? ORDER BY slot FOR UPDATE]],{spec.characterId})
+        WHERE character_id=? AND (slot='weapon' OR LEFT(slot,7)='weapon_') ORDER BY slot FOR UPDATE]],{spec.characterId})
     if current()~=true or type(final)~='table' then return denied('Post-repair equipment unavailable.') end
     local finalSeen={}
     for _,row in ipairs(final) do

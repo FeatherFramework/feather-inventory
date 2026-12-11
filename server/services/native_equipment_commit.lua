@@ -136,7 +136,7 @@ exports('CommitNativeThrowableUnits',function(context,spec)
         local working=observed.value
         local rows=tx.query([[SELECT ce.slot,ce.inventory_items_id,ii.row_revision,inv.character_id AS owner_character
             FROM character_equipment ce LEFT JOIN inventory_items ii ON ii.id=ce.inventory_items_id
-            LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? ORDER BY ce.slot FOR UPDATE]],{context.characterId})
+            LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? AND (ce.slot='weapon' OR LEFT(ce.slot,7)='weapon_') ORDER BY ce.slot FOR UPDATE]],{context.characterId})
         if type(rows)~='table' then return Result.Err('throwable_units_commit_denied','Equipment snapshot unavailable.') end
         local expected={}
         for _,row in ipairs(rows) do
@@ -202,7 +202,7 @@ exports('ReadNativeEquipmentTransition',function(context,itemId,limits)
         if locked then rows=locked.ReadEquipment(tx,context.characterId)
         else rows=tx.query([[SELECT ce.slot, ce.inventory_items_id, ii.row_revision, inv.character_id AS owner_character
             FROM character_equipment ce LEFT JOIN inventory_items ii ON ii.id=ce.inventory_items_id
-            LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? ORDER BY ce.slot FOR UPDATE]],{context.characterId}) end
+            LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? AND (ce.slot='weapon' OR LEFT(ce.slot,7)='weapon_') ORDER BY ce.slot FOR UPDATE]],{context.characterId}) end
         if type(rows)~='table' then return Result.Err('equipment_preflight_denied','Equipment unavailable.') end
         local expected={}
         for _,row in ipairs(rows) do

@@ -87,7 +87,7 @@ function NativeAttachmentCommit.Apply(tx,spec,current)
     local function assignment()
         return tx.query([[SELECT ce.slot, ce.inventory_items_id, ii.row_revision, inv.character_id AS owner_character
             FROM character_equipment ce LEFT JOIN inventory_items ii ON ii.id=ce.inventory_items_id
-            LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? ORDER BY ce.slot FOR UPDATE]],{spec.characterId})
+            LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? AND (ce.slot='weapon' OR LEFT(ce.slot,7)='weapon_') ORDER BY ce.slot FOR UPDATE]],{spec.characterId})
     end
     local function unchanged(rows,committed)
         if type(rows)~='table' then return false end

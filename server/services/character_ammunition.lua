@@ -47,13 +47,20 @@ local function current(context)
         and type(context.sessionId) == 'string'
         and exports['feather-core']:IsSessionCurrent(context.actorSource, context.sessionId, context.characterId) == true
 end
-local function pools(document, limits)
+local function pools(document, limits, persisted)
     if type(document) ~= 'table' or type(limits) ~= 'table' then return nil end
     local result = {}
     for id, amount in pairs(document) do
-        if type(id) ~= 'string' or not integer(amount) or not integer(limits[id])
+        local retiredVolatile = persisted == true and limits[id] == nil
+            and (id == 'ammo_dynamite_volatile' or id == 'ammo_molotov_volatile')
+            and type(GetConvar) == 'function' and GetConvar('feather_volatile_throwables', '1') == '0'
+        if retiredVolatile then
+            -- Project empty disabled pools out of saved data. Funded pools
+            -- require unloading with the feature enabled.
+            if amount ~= 0 then return nil end
+        elseif type(id) ~= 'string' or not integer(amount) or not integer(limits[id])
             or amount > limits[id] then return nil end
-        result[id] = amount
+        if not retiredVolatile then result[id] = amount end
     end
     for id, maximum in pairs(limits) do
         if type(id) ~= 'string' or not integer(maximum) or maximum > 10000 then return nil end
@@ -97,7 +104,7 @@ function A.Apply(tx, context, spec)
     local revision = tonumber(row.revision)
     if revision ~= spec.expectedRevision then return err(Result.Codes.CONFLICT, 'Ammunition revision changed.') end
     local ok, document = pcall(json.decode, row.pools)
-    local accepted = ok and pools(document, spec.limits)
+    local accepted = ok and pools(document, spec.limits, true)
     if not accepted or accepted[spec.ammunitionId] == nil then
         return err(Result.Codes.CONFLICT, 'Invalid persisted ammunition or type.')
     end
@@ -184,7 +191,7 @@ function A.ApplyObservation(tx,context,spec,authority)
     local revision=tonumber(row.revision)
     if not integer(revision) or revision~=spec.expectedRevision then return err(Result.Codes.CONFLICT,'Ammunition revision changed.') end
     local decoded,document=pcall(json.decode,row.pools)
-    local previous=decoded and pools(document,spec.limits)
+    local previous=decoded and pools(document,spec.limits,true)
     if not previous then return err(Result.Codes.CONFLICT,'Invalid persisted ammunition.') end
     local consumed,changed={},false
     for id,amount in pairs(observed) do
@@ -346,7 +353,7 @@ function A.ReadSnapshot(tx,characterId,limits,withEquipment,initializeFresh)
     end
     if not row then return err(Result.Codes.NOT_FOUND,'Character ammunition is not enrolled.') end
     local decoded,document=pcall(json.decode,row.pools)
-    local accepted=decoded and pools(document,limits)
+    local accepted=decoded and pools(document,limits,true)
     local revision=tonumber(row.revision)
     if not accepted or not integer(revision) then return err(Result.Codes.CONFLICT,'Invalid ammunition ledger.') end
     local equipment

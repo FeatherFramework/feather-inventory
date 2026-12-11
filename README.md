@@ -1,5 +1,9 @@
 # Feather Inventory
 
+Version **0.23.0** tracks Volatile Dynamite and Volatile Fire Bottle quantities
+in the character ammunition ledger. Pair it with Weapons **0.29.0** and Shops
+**0.6.1**.
+
 Version **0.22.0** adds scoped startup item definition installation for trusted
 gameplay resources, with Stables configured by default.
 

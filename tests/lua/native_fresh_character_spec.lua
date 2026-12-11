@@ -57,6 +57,18 @@ state.ledger.revision=9;state.ledger.pools.ammo_revolver_regular=7
 local again=start()
 assert(again.ok and again.value.revision==9 and again.value.pools.ammo_revolver_regular==7 and inserted==2,
  'existing balances and receipt must never be reset or duplicated')
+GetConvar=function(name,default) return name=='feather_volatile_throwables' and '0' or default end
+state.ledger.pools.ammo_dynamite_volatile=0
+state.ledger.pools.ammo_molotov_volatile=0
+local retired=start()
+assert(retired.ok and retired.value.revision==9 and retired.value.pools.ammo_revolver_regular==7
+ and retired.value.pools.ammo_dynamite_volatile==nil and retired.value.pools.ammo_molotov_volatile==nil)
+assert(state.ledger.pools.ammo_dynamite_volatile==0 and inserted==2,'snapshot must remain read-only')
+state.ledger.pools.ammo_molotov_volatile=1
+assert(not start().ok and state.ledger.pools.ammo_molotov_volatile==1,'funded volatile pool must be preserved')
+state.ledger.pools.ammo_molotov_volatile=0
+state.ledger.pools.ammo_unknown=0
+assert(not start().ok,'unrelated unknown pools still fail closed')
 for _,item in ipairs({{name='weapon_lasso'}, {name='ammo_revolver'}, {name='custom',type='item_weapon'},
  {name='custom',type='item_ammo'}, {name='custom',metadata={ammo={clip=6}}},
  {name='custom',metadata={weaponDefinitionId='x'}}, {name='custom',metadata='bad'},

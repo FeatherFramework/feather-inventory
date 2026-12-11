@@ -54,7 +54,7 @@ local function read(tx,characterId,itemId,authority,slots,items,ammoType,locked)
     if locked then rows=locked.ReadEquipment(tx,characterId)
     else rows=tx.query([[SELECT ce.slot, ce.inventory_items_id, ii.row_revision, inv.character_id AS owner_character
         FROM character_equipment ce LEFT JOIN inventory_items ii ON ii.id=ce.inventory_items_id
-        LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? ORDER BY ce.slot FOR UPDATE]],{characterId}) end
+        LEFT JOIN inventory inv ON inv.id=ii.inventory_id WHERE ce.character_id=? AND (ce.slot='weapon' OR LEFT(ce.slot,7)='weapon_') ORDER BY ce.slot FOR UPDATE]],{characterId}) end
     if type(rows)~='table' then return denied('Equipment unavailable.') end
     local expected,ids={},{}
     for _,item in ipairs(rows) do

@@ -78,9 +78,9 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          # Verified pushed Weapons 0.28.0 throwable/utility implementation.
+          # Weapons 0.29.0 volatile throwable implementation.
           repository: JusCampin/feather-weapons
-          ref: 8b561eea727162b4c9709f02639699357fe5b181
+          ref: 845a46ce7117299eb0d99c08aa4929ead67c2dda
           path: feather-weapons
           persist-credentials: false
       - uses: pnpm/action-setup@v4
@@ -101,7 +101,7 @@ jobs:
           from pathlib import Path
           root = Path('../feather-weapons')
           version = re.search(r"(?m)^version '([^']+)'", (root / 'fxmanifest.lua').read_text()).group(1)
-          assert tuple(map(int, version.split('.'))) >= (0, 28, 0), 'Update the CI pin to the pushed Weapons 0.28.0 implementation.'
+          assert tuple(map(int, version.split('.'))) >= (0, 29, 0), 'Update the CI pin to Weapons 0.29.0 or later.'
           assert (root / 'server/services/equipment/transitions/coordinator.lua').is_file(), 'Paired Weapons must provide the organized equipment runtime.'
       - name: Verify full Lua regression suite and runtime syntax
         run: |
