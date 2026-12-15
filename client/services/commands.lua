@@ -1,8 +1,6 @@
-
--- The inventory hotkey is registered immediately in DevMode (so it works
--- before a character has even spawned, for quicker testing), otherwise it
--- waits for Feather:Character:Spawned so the key does nothing until there's
--- an actual character/inventory to open.
+-- Register configurable bindings at resource start. Gate use on the character
+-- lifecycle, and defer the legacy polling listener until it is needed.
+local mapped = type(RegisterKeyMapping) == 'function' and type(Config.hotkey) == 'string' and Config.hotkey ~= ''
 local function MenuInputCaptured()
   if GetResourceState('feather-menu-v2') ~= 'started' then return false end
   local ok, captured = pcall(function()
@@ -16,14 +14,21 @@ local inventoryKeyListener
 
 local function EnsureInventoryKeyListener()
   if inventoryKeyListener then return end
-  inventoryKeyListener = Feather.Keys:RegisterListener(Config.hotkey, function()
-    if InventoryCharacterActive and not MenuInputCaptured() then
-      InventoryAction.Open(nil, "player")
-    end
-  end)
+  local function openFromKey()
+    if not InventoryCharacterActive or MenuInputCaptured() then return end
+    if IsNuiFocused and IsNuiFocused() then return end
+    InventoryAction.Open(nil, 'player')
+  end
+  if mapped then
+    RegisterCommand('feather_inventory_open', openFromKey, false)
+    RegisterKeyMapping('feather_inventory_open', 'Open Feather inventory', 'keyboard', Config.hotkey)
+    inventoryKeyListener = true
+  else
+    inventoryKeyListener = Feather.Keys:RegisterListener(Config.hotkey, openFromKey)
+  end
 end
 
-if Config.DevMode then
+if mapped or Config.DevMode then
   EnsureInventoryKeyListener()
 end
 -- DevMode may register the key early, but must never bypass lifecycle cleanup.
