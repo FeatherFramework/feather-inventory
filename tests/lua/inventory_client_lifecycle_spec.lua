@@ -1,4 +1,4 @@
-local function scenario(devMode)
+local function scenario(devMode, mapped)
  local events,commands,messages={},{},{}
  local listeners,focus=0,false
  Config={DevMode=devMode,hotkey='I'}
@@ -24,12 +24,20 @@ local function scenario(devMode)
    if name=='Feather:Inventory:GetCharacterInfoForDisplay' then return {id='jane',firstName='Jane',lastName='Doe'} end
    return {}
   end}}
+ local captured,nui=false,false
+ IsNuiFocused=function() return nui end
+ RegisterKeyMapping=mapped and function(name,_,device,key)
+  assert(name=='feather_inventory_open' and commands[name] and device=='keyboard' and key=='I')
+  listeners=listeners+1
+ end or nil
  dofile('client/controllers/inventory.lua')
  dofile('client/services/commands.lua')
- assert(listeners==(devMode and 1 or 0))
+ assert(listeners==((mapped or devMode) and 1 or 0))
+ local hotkey=commands.feather_inventory_open
+ if mapped and not devMode then hotkey();assert(not focus) end
  local worldContext
- GetResourceState=function(name) return name=='feather-character' and 'started' or 'stopped' end
- exports={['feather-character']={GetMedicalContext=function() return worldContext end}}
+ GetResourceState=function(name) return (name=='feather-character' or name=='feather-menu-v2') and 'started' or 'stopped' end
+ exports={['feather-menu-v2']={IsInputCaptured=function() return captured end},['feather-character']={GetMedicalContext=function() return worldContext end}}
  events.onClientResourceStart('feather-inventory')
  assert(InventoryCharacterActive==devMode,'selection must not activate Inventory after restart')
  worldContext={characterId='jane',sessionId='session'}
@@ -39,10 +47,17 @@ local function scenario(devMode)
  assert(InventoryCharacterActive and listeners==1,'existing spawned character regains hotkey after Inventory restart')
  events.onClientResourceStart('feather-inventory');assert(listeners==1,'no duplicate listeners')
  events['Feather:Character:Spawned']()
- InventoryAction.Open()
+ if mapped then
+  captured=true; hotkey(); assert(not focus)
+  captured=false; nui=true; hotkey(); assert(not focus)
+  nui=false; hotkey()
+ else
+  InventoryAction.Open()
+ end
  assert(focus and messages[#messages].type=='toggleInventory')
  events['Feather:Character:Logout']()
  assert(not focus and messages[#messages].type=='closeInventory' and not InventoryCharacterActive)
+ if mapped then hotkey();assert(not focus) end
  assert(not CanOpenInventory(),'DevMode cannot reopen Inventory in character selection')
  events['Feather:Character:Spawned']()
  InventoryAction.Open()
@@ -72,5 +87,5 @@ local function scenario(devMode)
  events.onResourceStop('feather-character')
  assert(not focus and not InventoryCharacterActive and closeCalls==previous)
 end
-scenario(false); scenario(true)
+scenario(false,false); scenario(true,false); scenario(false,true); scenario(true,true)
 print('Inventory client lifecycle PASS (dev/normal logout/death, late reads, resource-stop local cleanup)')
